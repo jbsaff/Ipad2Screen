@@ -2,6 +2,7 @@
 Passe par l'accès local officiel de Discord (RPC). Il faut une application Discord personnelle :
 "discord_client_id" dans config.json et le secret `discord_client_secret` (voir README)."""
 import json, os, queue, select, socket, struct, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+from lang import tr
 if os.name == "nt": import ctypes, msvcrt
 
 SCOPES, REDIRECT = ["rpc", "rpc.voice.read", "rpc.voice.write"], "http://localhost"
@@ -151,7 +152,7 @@ class Session:
                 try: self.ask("UNSUBSCRIBE", {"channel_id": self.channel[0]}, e)
                 except PermissionError: pass
         new = d.get("id") and (not self.channel or self.channel[0] != d["id"])
-        self.users = {}; self.channel = (d["id"], d.get("name") or "Appel") if d.get("id") else None
+        self.users = {}; self.channel = (d["id"], d.get("name") or tr("discord.call")) if d.get("id") else None
         for v in d.get("voice_states", []): self.user(v)
         if new:
             for e in ev: self.ask("SUBSCRIBE", {"channel_id": d["id"]}, e)
@@ -190,10 +191,10 @@ def check(client_id, secret):
     try:
         t = call("/oauth2/token", {"grant_type": "client_credentials", "scope": "identify", "client_id": client_id, "client_secret": secret})
         owner = call("/users/@me", Authorization="Bearer " + t["access_token"])["username"]
-    except urllib.error.HTTPError as e: return "Discord refuse cet identifiant ou ce secret (%d)." % e.code if e.code in (400, 401) else ""
+    except urllib.error.HTTPError as e: return tr("discord.id_or_secret_refused", code=e.code) if e.code in (400, 401) else ""
     except OSError: return ""                      # pas de réseau : ne pas bloquer
     if owner.startswith("team") and owner[4:].isdigit():
-        return "Cette application appartient à une équipe (Team). Discord n'accepte que celles de ton propre compte : crées-en une autre avec « Personal » comme propriétaire."
+        return tr("discord.application_owned_by_team")
     return ""
 
 

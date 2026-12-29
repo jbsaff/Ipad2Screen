@@ -1,7 +1,7 @@
 //! Réglages sur le disque : les trois mêmes fichiers que lit le dashboard (`config`, `buttons`, `layout`).
 //! Enregistrés tout seuls après chaque changement, avec retour en arrière et sauvegardes.
 
-use crate::model;
+use crate::{lang::{self, tr, tr_with}, model::{self, s}};
 use serde_json::{Value, json};
 use std::{env, fs, io, path::{Path, PathBuf}, time::{Duration, Instant, SystemTime}};
 
@@ -17,6 +17,15 @@ impl Settings {
         if !self.config.is_object() { self.config = json!({}) }
         if !self.buttons.is_array() { self.buttons = json!([]) }
         model::normalize(&mut self.layout, self.config["mode"] == "gaming");
+    }
+    /// Change la langue. Les boutons et les pages qui portent encore leur nom de départ suivent, pas ceux que l'utilisateur a renommés.
+    pub fn speak(&mut self, code: &str) {
+        let old: Vec<_> = model::STARTERS.iter().map(|k| tr(k)).collect();
+        lang::choose(code); self.config["lang"] = code.into();
+        let rename = |v: &mut Value, key: &str| if let Some(i) = old.iter().position(|t| *t == s(v, key)) { v[key] = tr(model::STARTERS[i]).into() };
+        for b in self.buttons.as_array_mut().into_iter().flatten() { rename(b, "label") }
+        for c in model::list(&mut self.layout, "cards") { for b in c["buttons"].as_array_mut().into_iter().flatten() { rename(b, "label") } }
+        for p in model::list(&mut self.layout, "pages") { rename(p, "name") }
     }
 }
 
@@ -85,7 +94,7 @@ impl Store {
                 Err(e) if e.kind() == io::ErrorKind::InvalidData => {
                     // réglage abîmé : le garder de côté plutôt que de l'écraser au prochain enregistrement
                     let _ = fs::copy(&p, p.with_extension("json.abime"));
-                    self.error = Some(format!("Fichier illisible, copie gardée à côté : {e}"));
+                    self.error = Some(tr_with("studio.file_unreadable", &[("error", &e)]));
                 }
                 Err(_) => {}
             }
@@ -95,7 +104,8 @@ impl Store {
 
     fn load(&mut self) {
         self.seen = self.stamps();
-        self.now = Settings { config: self.fetch(0), buttons: self.fetch(1), layout: self.fetch(2) };
+        let config = self.fetch(0); lang::choose(s(&config, "lang"));
+        self.now = Settings { config, buttons: self.fetch(1), layout: self.fetch(2) };
         self.now.tidy();
         self.saved = self.now.clone();
         self.changed = None;
@@ -126,7 +136,7 @@ impl Store {
         for i in 0..3 {
             if self.now.get(i) == self.saved.get(i) && self.path(i).exists() { continue }
             if i != 2 && self.now.get(i) == self.saved.get(i) { continue }
-            if let Err(e) = write(&self.path(i), self.now.get(i)) { self.error = Some(format!("Enregistrement impossible : {e}")); return false }
+            if let Err(e) = write(&self.path(i), self.now.get(i)) { self.error = Some(tr_with("studio.save_failed", &[("error", &e)])); return false }
             done = true;
         }
         self.undo.push(std::mem::replace(&mut self.saved, self.now.clone()));
@@ -154,7 +164,7 @@ impl Store {
     /// Remplace tout par un fichier exporté. Aucun mot de passe dedans : ils restent dans le coffre-fort de chaque PC.
     pub fn import(&mut self, path: &Path) -> Result<(), String> {
         let v = read(path).map_err(|e| e.to_string())?;
-        if (v["ipad2screen"] != 1 && v["ipad-screen"] != 1) || !v["config"].is_object() || !v["buttons"].is_array() { return Err("Ce n'est pas un export d'Ipad2Screen Studio".into()) }
+        if (v["ipad2screen"] != 1 && v["ipad-screen"] != 1) || !v["config"].is_object() || !v["buttons"].is_array() { return Err(tr("studio.not_an_export").into()) }
         self.backup("avant import");
         self.now = Settings { config: v["config"].clone(), buttons: v["buttons"].clone(), layout: v["layout"].clone() };
         self.now.tidy(); Ok(())

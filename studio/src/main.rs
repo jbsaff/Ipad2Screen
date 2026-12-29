@@ -3,6 +3,7 @@
 
 mod app;
 mod engine;
+mod lang;
 mod look;
 mod model;
 mod panels;

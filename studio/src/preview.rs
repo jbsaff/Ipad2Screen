@@ -1,7 +1,7 @@
 //! Aperçu de l'iPad : même calcul des tailles que sur l'iPad, vraies données si le dashboard tourne.
 //! Toutes les positions sont en pixels de l'iPad (1024 × 768), `k` les ramène à la taille de la fenêtre.
 
-use crate::{engine::Data, look::{self, Art, bold, cover, font, line, thin, wrapped}, model::{self, ROWS, s}, store::Settings};
+use crate::{engine::Data, lang::{self, percent, tr, tr_with}, look::{self, Art, bold, cover, font, line, thin, wrapped}, model::{self, ROWS, s}, store::Settings};
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use serde_json::{Value, json};
 
@@ -68,7 +68,7 @@ impl Pen<'_> {
         self.p.rect(r, round, self.skin.card, Stroke::new(1.0, self.skin.line), StrokeKind::Inside);
         let def = self.set.layout["cards"].as_array().and_then(|l| l.iter().find(|d| d["id"] == id.as_str())).cloned().unwrap_or(Value::Null);
         let color = model::hex(s(c, "color")).map(look::rgb).unwrap_or(if ["clock", "media", "games", "trams", "photo", "sounds", "mixer", "launcher", "net", "ping"].contains(&kind.as_str()) { self.skin.accent } else { look::hex(info.color) });
-        let name = [s(c, "title"), s(&def, "title"), info.title].into_iter().find(|t| !t.is_empty()).unwrap_or("").to_uppercase();
+        let name = [s(c, "title"), s(&def, "title"), tr(info.title)].into_iter().find(|t| !t.is_empty()).unwrap_or("").to_uppercase();
         let old = self.p.clone(); self.p = old.with_clip_rect(r.shrink(1.0).intersect(old.clip_rect()));
         if info.gauge { self.gauge(&id, &kind, &def, &name, color, x, y, w) }
         else {
@@ -92,7 +92,7 @@ impl Pen<'_> {
         let (hh, mm, ss) = now(); let c = &self.set.layout["clock"];
         let hh = if c["h12"] == true { (hh + 11) % 12 + 1 } else { hh };
         self.disc(x + 24.0, y + 24.0, 4.0, if self.data.is_empty() { k.muted } else { Color32::from_rgb(127, 209, 174) });
-        self.b(x + 36.0, y + 15.0, st["host"].as_str().unwrap_or("Mon PC"), 13.0, k.text, 150.0);
+        self.b(x + 36.0, y + 15.0, st["host"].as_str().unwrap_or(tr("studio.preview.my_pc")), 13.0, k.text, 150.0);
         let t = line(&self.p, self.pos(x + 18.0, y + 38.0), Align2::LEFT_TOP, &format!("{hh:02}"), thin(112.0 * self.k), k.text, 900.0) / self.k;
         let u = line(&self.p, self.pos(x + 20.0 + t, y + 30.0), Align2::LEFT_TOP, ":", thin(112.0 * self.k), k.accent, 900.0) / self.k;
         let v = line(&self.p, self.pos(x + 22.0 + t + u, y + 38.0), Align2::LEFT_TOP, &format!("{mm:02}"), thin(112.0 * self.k), k.text, 900.0) / self.k;
@@ -111,22 +111,22 @@ impl Pen<'_> {
         }
         let (k, w0) = (&self.skin, x + w - 20.0 - x0);
         self.b(x0, y + 20.0, &s(&np, "player").to_uppercase(), 11.0, k.muted, w0);
-        self.b(x0, y + 38.0, np["title"].as_str().unwrap_or("Aucune lecture"), 25.0, k.text, w0);
-        self.t(x0, y + 74.0, np["artist"].as_str().unwrap_or("Lance de la musique sur le PC"), 15.0, k.muted, w0);
+        self.b(x0, y + 38.0, np["title"].as_str().unwrap_or(tr("media.nothing_playing")), 25.0, k.text, w0);
+        self.t(x0, y + 74.0, np["artist"].as_str().unwrap_or(tr("media.start_music")), 15.0, k.muted, w0);
         let part = np["pos"].as_f64().unwrap_or(0.0) / np["len"].as_f64().filter(|l| *l > 0.0).unwrap_or(1.0);
         if np.is_object() { self.bar(x0, y + 106.0, w0, 5.0, part as f32, k.text) }
         let cy = y + h.min(232.0) - 60.0;
         for (i, (icon, r)) in [("prev", 22.0), ("play", 27.0), ("next", 22.0)].into_iter().enumerate() {
             let cx = x0 + 22.0 + i as f32 * 56.0; self.disc(cx, cy, r, if i == 1 { k.accent } else { k.pill }); self.icon(icon, cx, cy, 24.0, if i == 1 { k.on } else { k.text });
         }
-        if w >= 370.0 { let e = x + w - 20.0; for (dx, r, t) in [(22.0, 22.0, "+"), (137.0, 22.0, "–")] { self.disc(e - dx, cy, r, k.pill); self.mid(e - dx, cy, t, 22.0, k.text) } self.p.rect_filled(self.rect(e - 111.0, cy - 22.0, 62.0, 44.0), 22.0 * self.k, k.pill); self.mid(e - 80.0, cy, &self.get("volume")["pct"].as_i64().map_or("--".into(), |v| format!("{v} %")), 14.0, k.text) }
+        if w >= 370.0 { let e = x + w - 20.0; for (dx, r, t) in [(22.0, 22.0, "+"), (137.0, 22.0, "–")] { self.disc(e - dx, cy, r, k.pill); self.mid(e - dx, cy, t, 22.0, k.text) } self.p.rect_filled(self.rect(e - 111.0, cy - 22.0, 62.0, 44.0), 22.0 * self.k, k.pill); self.mid(e - 80.0, cy, &self.get("volume")["pct"].as_i64().map_or("--".into(), percent), 14.0, k.text) }
     }
 
     fn gauge(&self, id: &str, kind: &str, def: &Value, name: &str, color: Color32, x: f32, y: f32, w: f32) {
         let (st, k) = (self.get("stats"), &self.skin);
         if kind == "net" {
             self.b(x + 16.0, y + 17.0, name, 11.0, color, w - 32.0);
-            let rate = |v: &Value| v.as_f64().map_or("--".into(), |v| if v < 1000.0 { format!("{v:.0} Ko") } else { format!("{:.1} Mo", v / 1024.0) });
+            let rate = |v: &Value| v.as_f64().map_or("--".into(), |v| if v < 1000.0 { tr_with("unit.kilobytes", &[("value", &format!("{v:.0}"))]) } else { tr_with("unit.megabytes", &[("value", &format!("{:.1}", v / 1024.0))]) });
             self.t(x + 16.0, y + 34.0, &format!("{} ↓  {} ↑", rate(&st["net_down_kbs"]), rate(&st["net_up_kbs"])), 21.0, k.text, w - 26.0); return
         }
         let (v, max, unit) = match kind {
@@ -162,7 +162,7 @@ impl Pen<'_> {
         if let Some(c) = r["channel"].as_str() {
             self.b(x, y, c, 16.0, k.text, w);
             for (i, u) in r["users"].as_array().into_iter().flatten().enumerate() { let y = y + 34.0 + i as f32 * 28.0; self.disc(x + 5.0, y + 8.0, 5.0, if u["talk"] == true { look::GREEN } else { k.pill }); self.t(x + 19.0, y - 1.0, s(u, "name"), 14.0, k.text, w - 20.0) }
-        } else { self.empty(x, y - 10.0, w, "headphones", if d["open"] == false { "Discord est fermé" } else { "Pas en vocal" }) }
+        } else { self.empty(x, y - 10.0, w, "headphones", if d["open"] == false { tr("discord.closed") } else { tr("discord.not_in_voice") }) }
         for (i, icon) in ["mic", "headphones"].into_iter().enumerate() { self.disc(x + 20.0 + i as f32 * 47.0, y + h - 20.0, 20.0, k.pill); self.icon(icon, x + 20.0 + i as f32 * 47.0, y + h - 20.0, 22.0, k.text) }
     }
 
@@ -170,20 +170,20 @@ impl Pen<'_> {
         let (c, q, k) = (self.get("cube"), self.get("quota"), &self.skin); let mut y = y; let cube = c["name"].is_string();
         if cube { self.p.rect_filled(self.rect(x + 6.0, y + 4.0, 60.0, 60.0), 14.0 * self.k, look::hex("#6eb4f5")); self.disc(x + 26.0, y + 32.0, 5.0, k.bg); self.disc(x + 47.0, y + 32.0, 5.0, k.bg); self.b(x + 86.0, y + 8.0, s(c, "name"), 16.0, k.text, w - 86.0); self.t(x + 86.0, y + 30.0, s(c, "label"), 13.0, look::hex("#6eb4f5"), w - 86.0); y += 88.0 }
         let step = if cube { 64.0 } else { h / 2.0 };
-        for (i, (key, name)) in [("session", "Session"), ("semaine", "Semaine")].into_iter().enumerate() {
+        for (i, (key, name)) in [("session", tr("claude.session")), ("semaine", tr("claude.week"))].into_iter().enumerate() {
             let (v, y) = (q[key]["used"].as_f64(), y + i as f32 * step + if cube { 0.0 } else { 26.0 });
-            self.t(x, y, name, 14.0, k.text, 100.0); self.right(x + w, y - 2.0, &v.map_or("--".into(), |v| format!("{v:.0} %")), 16.0, k.text); self.bar(x, y + 24.0, w, 6.0, v.unwrap_or(0.0) as f32 / 100.0, look::hex("#a78bfa"));
+            self.t(x, y, name, 14.0, k.text, 100.0); self.right(x + w, y - 2.0, &v.map_or("--".into(), |v| percent(format!("{v:.0}"))), 16.0, k.text); self.bar(x, y + 24.0, w, 6.0, v.unwrap_or(0.0) as f32 / 100.0, look::hex("#a78bfa"));
         }
     }
 
     fn sounds(&mut self, x: f32, y: f32, w: f32) {
         let l: Vec<Value> = self.get("sounds")["list"].as_array().into_iter().flatten().filter(|b| b["off"] != true && b["gone"] != true).map(|b| json!({"label": b["label"], "icon": "music"})).collect();
-        if l.is_empty() { self.empty(x, y, w, "music", "Tes sons s'affichent quand\nle dashboard est lancé") } else { self.tiles(&l, x, y, w, 105.0) }
+        if l.is_empty() { self.empty(x, y, w, "music", tr("studio.preview.start_to_see_sounds")) } else { self.tiles(&l, x, y, w, 105.0) }
     }
 
     fn launcher(&mut self, def: &Value, x: f32, y: f32, w: f32) {
         let l = def["buttons"].as_array().cloned().unwrap_or_default();
-        if l.is_empty() { return self.empty(x, y, w, "rocket", "Ajoute des boutons\ndans le panneau de droite") }
+        if l.is_empty() { return self.empty(x, y, w, "rocket", tr("studio.preview.add_buttons")) }
         self.tiles(&l, x, y, w, 111.0)
     }
 
@@ -209,7 +209,7 @@ impl Pen<'_> {
     }
 
     fn graph(&self, def: &Value, x: f32, y: f32, w: f32, h: f32) {
-        let names = [("cpu", "CPU", "#56d6e6", 0.7), ("gpu", "GPU", "#7fd1ae", 1.3), ("temp", "TEMP", "#f5c451", 0.35), ("ram", "RAM", "#a78bfa", 0.2), ("net", "RÉSEAU", "#35d6bf", 2.0)];
+        let names = [("cpu", tr("card.cpu.title"), "#56d6e6", 0.7), ("gpu", tr("card.gpu.title"), "#7fd1ae", 1.3), ("temp", tr("card.temp.title"), "#f5c451", 0.35), ("ram", tr("card.ram.title"), "#a78bfa", 0.2), ("net", tr("card.net.title"), "#35d6bf", 2.0)];
         let mut lx = x;
         for (key, name, color, f) in names {
             if !def["curves"].as_array().is_some_and(|l| l.iter().any(|c| c == key)) { continue }
@@ -220,13 +220,13 @@ impl Pen<'_> {
 
     fn timer(&self, def: &Value, x: f32, y: f32, w: f32) {
         line(&self.p, self.pos(x + w / 2.0, y + 48.0), Align2::CENTER_CENTER, &format!("{}:00", def["work"].as_i64().unwrap_or(25)), thin(66.0 * self.k), self.skin.text, 900.0);
-        self.mid(x + w / 2.0, y + 98.0, "Concentration", 14.0, self.skin.muted); self.bar(x + 24.0, y + 118.0, w - 48.0, 5.0, 0.0, self.skin.accent);
+        self.mid(x + w / 2.0, y + 98.0, tr("timer.work"), 14.0, self.skin.muted); self.bar(x + 24.0, y + 118.0, w - 48.0, 5.0, 0.0, self.skin.accent);
         for (dx, r, i) in [(-56.0, 22.0, "refresh"), (0.0, 27.0, "play"), (56.0, 22.0, "next")] { self.disc(x + w / 2.0 + dx, y + 164.0, r, if dx == 0.0 { self.skin.accent } else { self.skin.pill }); self.icon(i, x + w / 2.0 + dx, y + 164.0, 24.0, if dx == 0.0 { self.skin.on } else { self.skin.text }) }
     }
 
     fn photo(&mut self, id: &str, r: Rect, round: f32) {
         let uri = self.data.get(&format!("x-{id}")).map(|d| s(d, "uri").to_string()).unwrap_or_default();
-        if let Some(t) = self.art.picture(self.ui.ctx(), &uri) { cover(&self.p, &t, r, round) } else { let c = (r.center() - self.at) / self.k; self.icon("image", c.x, c.y - 14.0, 52.0, self.skin.muted); self.mid(c.x, c.y + 30.0, "Choisis une image ou un dossier", 14.0, self.skin.muted) }
+        if let Some(t) = self.art.picture(self.ui.ctx(), &uri) { cover(&self.p, &t, r, round) } else { let c = (r.center() - self.at) / self.k; self.icon("image", c.x, c.y - 14.0, 52.0, self.skin.muted); self.mid(c.x, c.y + 30.0, tr("photo.choose"), 14.0, self.skin.muted) }
     }
 
     /// Cartes faites de lignes : mêmes informations que sur l'iPad, en plus simple.
@@ -244,16 +244,16 @@ impl Pen<'_> {
         };
         match kind {
             "note" => for l in s(def, "text").lines() { let t = l.trim(); let todo = t.trim_start_matches("- "); if let Some(r) = todo.strip_prefix("[ ]").or(todo.strip_prefix("[]")) { row(r.trim(), "", "", Some(k.pill)) } else if let Some(r) = todo.strip_prefix("[x]").or(todo.strip_prefix("[X]")) { row(r.trim(), "", "", Some(look::GREEN)) } else if t.starts_with('#') { row(&t.trim_start_matches(['#', ' ']).to_uppercase(), "", "", Some(color)) } else if let Some(r) = t.strip_prefix("- ") { row(&format!("•  {r}"), "", "", None) } else { row(t, "", "", None) } },
-            "weather" => if own["days"].is_array() { row(&format!("{}°, vent {} km/h", own["temp"], own["wind"]), "", "", Some(color)); for d in arr(&own["days"]) { row(s(&d, "d"), &format!("{}° / {}°", d["max"], d["min"]), "", None) } } else { self.empty(x, y, w, "cloud", "Prévisions") },
-            "agenda" => { for e in arr(&own["events"]) { row(s(&e, "t"), "", &format!("{} {} {}", s(&e, "day"), s(&e, "from"), s(&e, "place")), Some(color)) } if own["events"].as_array().is_none_or(|l| l.is_empty()) { self.empty(x, y, w, "calendar", if own["events"].is_array() { "Rien de prévu" } else { "Colle le lien de\nton agenda (.ics)" }) } }
-            "rss" => { for i in arr(&own["items"]) { row(i.as_str().unwrap_or(""), "", "", None) } if own["items"].is_null() { self.empty(x, y, w, "globe", "Titres des sites") } }
-            "countdown" => { for (d, t) in countdown(def) { row(&t, &if d == 0 { "Jour J".into() } else { format!("J-{d}") }, "", Some(color)) } if countdown(def).is_empty() { self.empty(x, y, w, "star", "Ajoute une date") } }
-            "command" => if own["text"].is_string() { wrapped(&self.p, self.pos(x, y), s(own, "text"), egui::FontId::monospace(if def["big"] == true { 40.0 } else { 13.0 } * self.k), k.text, w * self.k, 14); } else { self.empty(x, y, w, "terminal", "Écris ta commande") },
-            "procs" => for p in arr(&own["list"]) { row(s(&p, "n"), &format!("{} %", p["cpu"]), "", None) },
-            "mixer" => { for a in arr(&own["apps"]) { row(s(&a, "n"), &if a["mute"] == true { "muet".into() } else { format!("{} %", a["vol"]) }, "", None) } if own["apps"].as_array().is_none_or(|l| l.is_empty()) { self.empty(x, y, w, "music", "Aucune app\nne fait de son") } }
-            "trams" => { for g in arr(&self.get("transport")["by_dir"]) { for d in arr(&g["deps"]) { row(s(&d, "dir"), &format!("{} min", d["min"]), "", Some(color)) } } if self.get("transport")["by_dir"].is_null() { self.empty(x, y, w, "pin", "À régler\ndans Services") } }
-            "notion" => { for t in arr(&self.get("notion")["tasks"]) { row(s(&t, "title"), "", s(&t, "subject"), Some(if t["done"] == true { look::GREEN } else { k.pill })) } if self.get("notion")["tasks"].is_null() { self.empty(x, y, w, "check", "À régler\ndans Services") } }
-            "mail" => { for m in arr(&self.get("mail")["urgent"]) { row(s(&m, "subject"), "", s(&m, "src"), None) } if self.get("mail")["urgent"].is_null() { self.empty(x, y, w, "mail", "À régler\ndans Services") } }
+            "weather" => if own["days"].is_array() { row(&tr_with("studio.preview.temperature_and_wind", &[("temperature", &own["temp"]), ("wind", &own["wind"])]), "", "", Some(color)); for d in arr(&own["days"]) { row(s(&d, "d"), &format!("{}° / {}°", d["max"], d["min"]), "", None) } } else { self.empty(x, y, w, "cloud", tr("card.weather.name")) },
+            "agenda" => { for e in arr(&own["events"]) { row(s(&e, "t"), "", &format!("{} {} {}", s(&e, "day"), s(&e, "from"), s(&e, "place")), Some(color)) } if own["events"].as_array().is_none_or(|l| l.is_empty()) { self.empty(x, y, w, "calendar", if own["events"].is_array() { tr("agenda.none") } else { tr("studio.preview.paste_calendar_link") }) } }
+            "rss" => { for i in arr(&own["items"]) { row(i.as_str().unwrap_or(""), "", "", None) } if own["items"].is_null() { self.empty(x, y, w, "globe", tr("studio.preview.headlines")) } }
+            "countdown" => { for (d, t) in countdown(def) { row(&t, &if d == 0 { tr("countdown.today").into() } else { tr_with("countdown.days_left", &[("days", &d)]) }, "", Some(color)) } if countdown(def).is_empty() { self.empty(x, y, w, "star", tr("studio.preview.add_date")) } }
+            "command" => if own["text"].is_string() { wrapped(&self.p, self.pos(x, y), s(own, "text"), egui::FontId::monospace(if def["big"] == true { 40.0 } else { 13.0 } * self.k), k.text, w * self.k, 14); } else { self.empty(x, y, w, "terminal", tr("command.write_yours")) },
+            "procs" => for p in arr(&own["list"]) { row(s(&p, "n"), &percent(&p["cpu"]), "", None) },
+            "mixer" => { for a in arr(&own["apps"]) { row(s(&a, "n"), &if a["mute"] == true { tr("mixer.muted").into() } else { percent(&a["vol"]) }, "", None) } if own["apps"].as_array().is_none_or(|l| l.is_empty()) { self.empty(x, y, w, "music", tr("studio.preview.no_app_playing")) } }
+            "trams" => { for g in arr(&self.get("transport")["by_dir"]) { for d in arr(&g["deps"]) { row(s(&d, "dir"), &format!("{} min", d["min"]), "", Some(color)) } } if self.get("transport")["by_dir"].is_null() { self.empty(x, y, w, "pin", tr("studio.preview.set_up_in_services")) } }
+            "notion" => { for t in arr(&self.get("notion")["tasks"]) { row(s(&t, "title"), "", s(&t, "subject"), Some(if t["done"] == true { look::GREEN } else { k.pill })) } if self.get("notion")["tasks"].is_null() { self.empty(x, y, w, "check", tr("studio.preview.set_up_in_services")) } }
+            "mail" => { for m in arr(&self.get("mail")["urgent"]) { row(s(&m, "subject"), "", s(&m, "src"), None) } if self.get("mail")["urgent"].is_null() { self.empty(x, y, w, "mail", tr("studio.preview.set_up_in_services")) } }
             _ => {}
         }
     }
@@ -297,8 +297,12 @@ fn offset() -> i64 {
     })
 }
 fn now() -> (i64, i64, i64) { let t = local().rem_euclid(86400); (t / 3600, t / 60 % 60, t % 60) }
-pub const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-fn today() -> String { let d = local().div_euclid(86400); let (_, m, j) = civil(d); format!("{} {j} {}", ["Jeudi", "Vendredi", "Samedi", "Dimanche", "Lundi", "Mardi", "Mercredi"][d.rem_euclid(7) as usize], MONTHS[m as usize - 1]) }
+/// Comme sur l'iPad, avec une majuscule. Le 1er janvier 1970 était un jeudi.
+fn today() -> String {
+    let d = local().div_euclid(86400); let (_, m, j) = civil(d);
+    let t = tr_with("date.full", &[("weekday", &lang::list("date.days")[(d + 3).rem_euclid(7) as usize]), ("day", &j), ("month", &lang::list("date.months")[m as usize - 1])]);
+    t.chars().take(1).flat_map(char::to_uppercase).chain(t.chars().skip(1)).collect()
+}
 
 pub fn date(t: &str) -> Option<(i64, u32, u32)> { let mut p = t.split('-'); let d = (p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.parse().ok()?); (civil(days_of(d.0, d.1, d.2)) == d).then_some(d) }
 /// Dates à venir : (jours restants, nom).
@@ -329,7 +333,7 @@ pub fn show(ui: &mut Ui, area: Rect, art: &mut Art, data: &Data, set: &Settings,
     let mut pen = Pen { ui, p: inside, art, data, at, k, skin, set };
 
     let mut deck: Vec<Value> = set.buttons.as_array().into_iter().flatten().filter(|b| b["kind"] != "media" && b["pages"].as_array().is_none_or(|l| l.is_empty() || l.contains(&pg["id"]))).cloned().collect();
-    if !model::WIN && set.config["second_screen"] != false { deck.push(json!({"id": "screen", "label": "2e écran", "kind": "cmd", "icon": "screen"})) }        // ajoutée par le dashboard sous GNOME
+    if !model::WIN && set.config["second_screen"] != false { deck.push(json!({"id": "screen", "label": tr("button.second_screen"), "kind": "cmd", "icon": "screen"})) }        // ajoutée par le dashboard sous GNOME
     let hs = model::heights(pg, pg["deck"] != false && !deck.is_empty());
     let pointer = ui.input(|i| i.pointer.hover_pos()); let mut y = 14.0; let mut target: Option<(String, usize, Rect)> = None; let mut picked = None;
     let moving = drag.as_ref().map(|d| match d { Drag::New(i) | Drag::Own(i) => i.clone(), Drag::Card(r, i) => s(&pg[r][*i], "id").to_string() });
@@ -359,7 +363,7 @@ pub fn show(ui: &mut Ui, area: Rect, art: &mut Art, data: &Data, set: &Settings,
         let (y, room) = (768.0 - 14.0 - 98.0, model::WIDTH - model::GAP * (deck.len() - 1) as f32); let all: f32 = deck.iter().map(|b| if b["kind"] == "app" { 1.0 } else { 1.35 }).sum(); let mut x = 14.0;
         let order = deck.iter().filter(|b| b["kind"] == "app").chain(deck.iter().filter(|b| b["kind"] != "app"));      // comme sur l'iPad : les logos d'abord
         for b in order { let w = room * if b["kind"] == "app" { 1.0 } else { 1.35 } / all; let r = pen.rect(x, y, w, 98.0); pen.p.rect(r, pen.skin.round * k, pen.skin.card, Stroke::new(1.0, pen.skin.line), StrokeKind::Inside); pen.button_face(b, x, y, w, 98.0); x += w + model::GAP }
-        if edit { let r = pen.rect(14.0, y, model::WIDTH, 98.0); let resp = ui.interact(r, ui.scope_id().with("deck"), Sense::click()); if resp.hovered() && drag.is_none() { p.rect_stroke(r, pen.skin.round * k, Stroke::new(1.5, look::VIOLET.gamma_multiply(0.6)), StrokeKind::Inside); } if resp.on_hover_text("Régler les boutons").clicked() { acts.push(Act::Deck) } }
+        if edit { let r = pen.rect(14.0, y, model::WIDTH, 98.0); let resp = ui.interact(r, ui.scope_id().with("deck"), Sense::click()); if resp.hovered() && drag.is_none() { p.rect_stroke(r, pen.skin.round * k, Stroke::new(1.5, look::VIOLET.gamma_multiply(0.6)), StrokeKind::Inside); } if resp.on_hover_text(tr("studio.layout.set_up_buttons")).clicked() { acts.push(Act::Deck) } }
     }
     let count = set.layout["pages"].as_array().map_or(1, |l| l.len());
     if count > 1 { for i in 0..count { let x = 512.0 + (i as f32 - (count - 1) as f32 / 2.0) * 18.0; let on = i == page; pen.p.rect_filled(pen.rect(x - if on { 8.0 } else { 3.0 }, 757.0, if on { 16.0 } else { 6.0 }, 6.0), 3.0 * k, if on { pen.skin.accent } else { pen.skin.muted.gamma_multiply(0.5) }); } }
@@ -370,7 +374,7 @@ pub fn show(ui: &mut Ui, area: Rect, art: &mut Art, data: &Data, set: &Settings,
         for (i, (_, row)) in gone.iter().enumerate() {
             let r = pen.rect(212.0, 300.0 + i as f32 * 110.0, 600.0, 96.0); let on = pointer.is_some_and(|m| r.contains(m));
             p.rect(r, 18.0 * k, look::VIOLET.gamma_multiply(if on { 0.7 } else { 0.35 }), Stroke::new(2.0, look::CYAN), StrokeKind::Inside);
-            p.text(r.center(), Align2::CENTER_CENTER, match **row { "top" => "Rangée du haut", "stats" => "Rangée des mesures", _ => "Rangée du bas" }, bold(24.0 * k), look::TEXT);
+            p.text(r.center(), Align2::CENTER_CENTER, match **row { "top" => tr("studio.layout.top_row"), "stats" => tr("studio.layout.gauge_row"), _ => tr("studio.layout.bottom_row") }, bold(24.0 * k), look::TEXT);
             if on { target = Some((row.to_string(), 0, Rect::NOTHING)) }
         }
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);

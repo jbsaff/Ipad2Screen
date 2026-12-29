@@ -3,6 +3,7 @@ Sinon : joué sur ce PC seulement. Les sons par défaut de Discord sont pris sur
 Tes sons : fichiers .mp3 ou .wav (Linux : .ogg, .opus et .flac aussi) dans le dossier « sons » des réglages."""
 import json, os, pathlib, queue, re, shutil, subprocess, threading, urllib.request
 import discord_rpc, providers
+from lang import tr
 WIN = providers.WIN
 if WIN: import ctypes
 
@@ -11,7 +12,7 @@ CACHE = os.path.join(providers.DATA, "cache")
 SAVED = os.path.join(CACHE, "sons-discord.json")
 KINDS = (".mp3", ".wav") if WIN else (".mp3", ".wav", ".ogg", ".opus", ".flac")
 URL = "https://cdn.discordapp.com/soundboard-sounds/%s"
-DEFAULTS = (("2", "PHAAAA"), ("7", "Ba dum tss"), ("5", "Trombone"), ("1", "Coin-coin"), ("3", "Grillons"), ("4", "Bravo"))
+DEFAULTS = (("2", "sounds.air_horn"), ("7", "sounds.ba_dum_tss"), ("5", "sounds.trombone"), ("1", "sounds.quack"), ("3", "sounds.crickets"), ("4", "sounds.applause"))
 _play, _known = queue.Queue(), {}
 
 
@@ -28,7 +29,7 @@ def listing():
     """Tuiles : sons par défaut, puis les fichiers perso, puis ceux des serveurs Discord, dans l'ordre choisi au Studio.
     off : caché sur l'iPad ; gone : supprimé (le Studio peut le remettre) ; name : nom d'origine d'un son renommé."""
     _known.clear()
-    for i, label in DEFAULTS: _known["s-" + i] = {"label": label, "icon": i, "sound": i, "guild": "0"}
+    for i, name in DEFAULTS: _known["s-" + i] = {"label": tr(name), "icon": i, "sound": i, "guild": "0"}
     for f in _mine(): _known["s-f-" + (re.sub(r"[^a-z0-9]+", "-", f.lower()).strip("-"))] = {"label": os.path.splitext(f)[0], "icon": "", "file": os.path.join(FOLDER, f)}
     for s in discord_rpc.sounds:
         if s.get("guild_id") not in (None, "0", ""): _known["s-" + s["sound_id"]] = {"label": s.get("name", "?"), "icon": "", "sound": s["sound_id"], "guild": s["guild_id"]}

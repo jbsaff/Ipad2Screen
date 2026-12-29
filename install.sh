@@ -24,8 +24,9 @@ for f in config buttons; do
   python3 -m json.tool "$C/$f.json" >/dev/null || { echo "$C/$f.json : JSON invalide, rien installé"; exit 1; }
 done
 
-mkdir -p "$D"/{dashboard,pc-pipeline,shell}
-install -m 644 dashboard/{push_cable,providers,server,cube,build_embedded,layout,cards,linux,claude_usage,discord_rpc,sounds,studio}.py dashboard/{index.html,style.css,app.js} dashboard/{buttons,config}.example.json "$D/dashboard/"
+mkdir -p "$D"/{dashboard,lang,pc-pipeline,shell}
+install -m 644 dashboard/{push_cable,providers,server,cube,build_embedded,layout,cards,linux,claude_usage,discord_rpc,sounds,studio,lang}.py dashboard/{index.html,style.css,app.js} dashboard/{buttons,config}.example.json "$D/dashboard/"
+install -m 644 lang/*.json "$D/lang/"
 install -m 755 pc-pipeline/{dashboard-cable.sh,second-screen.sh,second_screen.py} "$D/pc-pipeline/"
 install -m 644 shell/ipad.sh "$D/shell/"
 

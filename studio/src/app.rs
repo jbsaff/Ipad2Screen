@@ -1,14 +1,14 @@
 //! La fenêtre : menu à gauche, une section au milieu. Ici, la section « Disposition » ; les autres sont dans `panels.rs`.
 
-use crate::{engine::Engine, look::{self, Art, CYAN, FIELD, GREEN, LINE, MUTED, RED, SIDE, TEXT, VIOLET, bold, font, primary}, model::{self, Action, CARDS, ROWS, TEMPLATES, s}, preview::{self, Act, Drag}, store::Store};
+use crate::{engine::Engine, lang::{self, tr, tr_with}, look::{self, Art, CYAN, FIELD, GREEN, LINE, MUTED, RED, SIDE, TEXT, VIOLET, bold, font, primary}, model::{self, Action, CARDS, ROWS, TEMPLATES, s}, preview::{self, Act, Drag}, store::Store};
 use eframe::egui::{self, Align2, Color32, Frame, Margin, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc, time::{Duration, Instant}};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Section { Layout, Buttons, Games, Sounds, Theme, Services, System }
-pub const SECTIONS: &[(Section, &str, &str)] = &[(Section::Layout, "Disposition", "grid"), (Section::Buttons, "Boutons", "rocket"), (Section::Games, "Jeux", "gamepad"), (Section::Sounds, "Bruitages", "music"),
-    (Section::Theme, "Thème", "star"), (Section::Services, "Services", "globe"), (Section::System, "Système", "gear")];
+pub const SECTIONS: &[(Section, &str, &str)] = &[(Section::Layout, "studio.menu.layout", "grid"), (Section::Buttons, "studio.menu.buttons", "rocket"), (Section::Games, "studio.menu.games", "gamepad"), (Section::Sounds, "studio.menu.sounds", "music"),
+    (Section::Theme, "studio.menu.theme", "star"), (Section::Services, "studio.menu.services", "globe"), (Section::System, "studio.menu.system", "gear")];
 
 /// Fenêtre de choix ouverte : `key` dit qui a demandé, la réponse est rangée dans `picked`.
 pub struct Picker { pub key: String, pub icons: bool, pub search: String }
@@ -52,7 +52,7 @@ impl Studio {
     /// Demande une confirmation : vrai au deuxième clic, dans les 4 secondes.
     pub fn confirm(&mut self, ui: &mut Ui, id: &str, text: &str) -> bool {
         let armed = self.sure.as_ref().is_some_and(|(i, t)| i == id && t.elapsed() < Duration::from_secs(4));
-        if !look::danger(ui, if armed { "Cliquer encore pour confirmer" } else { text }).clicked() { return false }
+        if !look::danger(ui, if armed { tr("studio.click_again") } else { text }).clicked() { return false }
         self.sure = if armed { None } else { Some((id.into(), Instant::now())) };
         armed
     }
@@ -81,8 +81,8 @@ impl Studio {
                 "apps" => self.apps = v.as_array().into_iter().flatten().filter_map(|a| a.as_str().map(String::from)).collect(),
                 "icons" => if !s(&v, "png").is_empty() { self.art.apps.insert(s(&v, "name").into(), s(&v, "png").into()); },
                 "secrets" => if let (Some(new), Some(Value::Object(old))) = (v.as_object(), self.answers.get_mut("secrets")) { old.extend(new.clone()) } else { self.answers.insert(job, v); },
-                "secret-set" => { self.say("Enregistré dans le coffre-fort du système"); self.answers.remove("secrets"); self.store.now.config["secrets_changed"] = preview::local().into() }      // réglage modifié : le dashboard redemande tout
-                "discord-link" => self.say("Discord est relié : ouvre-le et accepte la demande qui s'affiche"),
+                "secret-set" => { self.say(tr("studio.secret_saved")); self.answers.remove("secrets"); self.store.now.config["secrets_changed"] = preview::local().into() }      // réglage modifié : le dashboard redemande tout
+                "discord-link" => self.say(tr("studio.discord.linked")),
                 "claude" => { if !s(&v, "note").is_empty() { let n = s(&v, "note").to_string(); self.say(n) } self.answers.insert(job, v); }
                 _ => { self.answers.insert(job, v); }
             }
@@ -102,12 +102,12 @@ impl Studio {
             if *sec == Section::Games && !model::WIN { continue }
             let on = self.section == *sec;
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, *name));
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, tr(name)));
             let t = ui.ctx().animate_bool(resp.id, on); let hot = resp.hovered() || resp.has_focus();
             ui.painter().rect_filled(r, 12.0, VIOLET.gamma_multiply(0.22 * t + if hot && !on { 0.08 } else { 0.0 }));
             ui.painter().rect_filled(egui::Rect::from_min_size(r.left_top() + vec2(0.0, 11.0), vec2(3.0 * t, 20.0)), 2.0, CYAN);
             self.art.icon(ui, icon, r.left_center() + vec2(24.0, 0.0), 20.0, if on { CYAN } else { MUTED });
-            ui.painter().text(r.left_center() + vec2(46.0, 0.0), Align2::LEFT_CENTER, *name, if on { bold(14.5) } else { font(14.5) }, if on || hot { TEXT } else { MUTED });
+            ui.painter().text(r.left_center() + vec2(46.0, 0.0), Align2::LEFT_CENTER, tr(name), if on { bold(14.5) } else { font(14.5) }, if on || hot { TEXT } else { MUTED });
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { self.section = *sec }
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
@@ -115,9 +115,9 @@ impl Studio {
             let (dot, t, small) = self.status();
             ui.horizontal(|ui| {
                 let (undo, redo) = (self.store.can_undo(), self.store.can_redo());
-                if ui.add_enabled_ui(undo, |ui| self.art.button(ui, "undo", "Annuler (Ctrl+Z)", TEXT)).inner.clicked() { self.store.undo(); self.eng.press("reload") }
-                if ui.add_enabled_ui(redo, |ui| self.art.button(ui, "redo", "Rétablir (Ctrl+Y)", TEXT)).inner.clicked() { self.store.redo(); self.eng.press("reload") }
-                ui.label(RichText::new(if self.store.pending() { "Enregistrement…" } else { "Enregistré" }).size(12.0).color(MUTED));
+                if ui.add_enabled_ui(undo, |ui| self.art.button(ui, "undo", tr("studio.undo"), TEXT)).inner.clicked() { self.store.undo(); self.eng.press("reload") }
+                if ui.add_enabled_ui(redo, |ui| self.art.button(ui, "redo", tr("studio.redo"), TEXT)).inner.clicked() { self.store.redo(); self.eng.press("reload") }
+                ui.label(RichText::new(if self.store.pending() { tr("studio.saving") } else { tr("studio.saved") }).size(12.0).color(MUTED));
             });
             ui.add_space(4.0);
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if self.eng.on { 96.0 } else { 134.0 }), Sense::hover());
@@ -125,18 +125,18 @@ impl Studio {
             ui.scope_builder(egui::UiBuilder::new().max_rect(r.shrink(12.0)).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
                 ui.horizontal(|ui| { let (r, _) = ui.allocate_exact_size(vec2(10.0, 16.0), Sense::hover()); ui.painter().circle_filled(r.center(), 4.5, dot); ui.label(RichText::new(t).font(bold(13.0))); });
                 look::small(ui, &small);
-                if !self.eng.on && primary(ui, "Lancer").clicked() { self.engine("start") }
+                if !self.eng.on && primary(ui, tr("studio.dashboard.start")).clicked() { self.engine("start") }
             });
         });
     }
 
-    pub fn engine(&mut self, what: &str) { self.eng.ask("engine", &["engine", what], None); self.say(match what { "stop" => "Arrêt du dashboard…", "start" => "Lancement du dashboard…", _ => "Redémarrage du dashboard…" }) }
+    pub fn engine(&mut self, what: &str) { self.eng.ask("engine", &["engine", what], None); self.say(match what { "stop" => tr("studio.dashboard.stopping"), "start" => tr("studio.dashboard.starting"), _ => tr("studio.dashboard.restarting") }) }
 
     pub fn status(&self) -> (Color32, &'static str, String) {
         let e = self.eng.data.get("engine").unwrap_or(&Value::Null);
-        if !self.eng.on { (RED, "Dashboard arrêté", "Tes réglages sont quand même gardés.".into()) }
-        else if e["ipad"] == true { (GREEN, "iPad connecté", "Les changements s'affichent tout de suite.".into()) }
-        else { (look::AMBER, "iPad absent", s(e, "why").to_string()) }
+        if !self.eng.on { (RED, tr("studio.dashboard.is_stopped"), tr("studio.dashboard.settings_kept").into()) }
+        else if e["ipad"] == true { (GREEN, tr("studio.dashboard.ipad_connected"), tr("studio.dashboard.changes_are_live").into()) }
+        else { (look::AMBER, tr("studio.dashboard.no_ipad"), s(e, "why").to_string()) }
     }
 
     // ---- Disposition ----
@@ -155,20 +155,20 @@ impl Studio {
             ui.horizontal_wrapped(|ui| {
                 for (i, (name, auto)) in pages.iter().enumerate() {
                     let on = i == self.page;
-                    let b = egui::Button::new(RichText::new(if *auto { format!("{name}  ·  auto") } else { name.clone() }).font(bold(13.5)).color(if on { TEXT } else { MUTED })).fill(if on { VIOLET.gamma_multiply(0.35) } else { FIELD }).stroke(Stroke::new(1.0, if on { VIOLET } else { LINE })).corner_radius(20);
+                    let b = egui::Button::new(RichText::new(if *auto { tr_with("studio.layout.page_opens_itself", &[("name", name)]) } else { name.clone() }).font(bold(13.5)).color(if on { TEXT } else { MUTED })).fill(if on { VIOLET.gamma_multiply(0.35) } else { FIELD }).stroke(Stroke::new(1.0, if on { VIOLET } else { LINE })).corner_radius(20);
                     if ui.add(b).clicked() { self.go(i) }
                 }
                 if count < 9 {
-                    ui.menu_button(RichText::new("+ Page").font(bold(13.5)).color(CYAN), |ui| {
+                    ui.menu_button(RichText::new(tr("studio.add_page")).font(bold(13.5)).color(CYAN), |ui| {
                         ui.set_min_width(290.0);
-                        for t in TEMPLATES.iter().filter(|t| model::offered(t)) { if ui.add(egui::Button::new(RichText::new(t.0).font(bold(14.0))).right_text(RichText::new(t.1).size(11.5).color(MUTED)).min_size(vec2(280.0, 0.0)).wrap_mode(egui::TextWrapMode::Extend)).clicked() { let n = model::add_page(&mut self.store.now.layout, t); self.store.save(); self.eng.press("reload"); self.go(n); ui.close() } }
+                        for t in TEMPLATES.iter().filter(|t| model::offered(t)) { if ui.add(egui::Button::new(RichText::new(tr(t.0)).font(bold(14.0))).right_text(RichText::new(tr(t.1)).size(11.5).color(MUTED)).min_size(vec2(280.0, 0.0)).wrap_mode(egui::TextWrapMode::Extend)).clicked() { let n = model::add_page(&mut self.store.now.layout, t); self.store.save(); self.eng.press("reload"); self.go(n); ui.close() } }
                     });
                 }
             });
             let mut area = ui.available_rect_before_wrap(); area.max.y -= 26.0; area.min.y += 6.0;
             let acts = preview::show(ui, area, &mut self.art, &self.eng.data, &self.store.now, self.page, &self.sel, &mut self.drag, true);
             for a in acts { self.act(a) }
-            ui.painter().text(pos2(area.center().x, area.bottom() + 14.0), Align2::CENTER_CENTER, "Glisse les cartes pour les placer. Sors-en une de l'iPad pour l'enlever.", font(12.5), MUTED);
+            ui.painter().text(pos2(area.center().x, area.bottom() + 14.0), Align2::CENTER_CENTER, tr("studio.layout.drag_hint"), font(12.5), MUTED);
         });
         let r = egui::Rect::from_min_max(pos2(full.right() - right, full.top()), full.max);
         ui.scope_builder(side(r), |ui| {
@@ -180,7 +180,7 @@ impl Studio {
             let id = match d { Drag::New(i) | Drag::Own(i) => i.clone(), Drag::Card(r, i) => s(&self.store.now.layout["pages"][self.page][r][*i], "id").to_string() };
             if let Some(c) = model::info(model::kind_of(&self.store.now.layout, &id)) {
                 let p = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, ui.scope_id().with("drag"))); let r = egui::Rect::from_min_size(m + vec2(14.0, 10.0), vec2(150.0, 36.0));
-                p.rect(r, 11.0, look::CARD, Stroke::new(1.5, look::hex(c.color)), StrokeKind::Inside); p.text(r.center(), Align2::CENTER_CENTER, c.name, bold(13.5), TEXT);
+                p.rect(r, 11.0, look::CARD, Stroke::new(1.5, look::hex(c.color)), StrokeKind::Inside); p.text(r.center(), Align2::CENTER_CENTER, tr(c.name), bold(13.5), TEXT);
             }
         }
     }
@@ -223,17 +223,17 @@ impl Studio {
         let own: Vec<(String, String, String)> = self.store.now.layout["cards"].as_array().into_iter().flatten().filter(|c| !here.iter().any(|h| *h == s(c, "id"))).map(|c| (s(c, "id").into(), s(c, "type").into(), s(c, "title").into())).collect();
         ScrollArea::vertical().id_salt("palette").auto_shrink(false).show(ui, |ui| {
             ui.set_max_width(184.0); ui.spacing_mut().item_spacing.y = 5.0;
-            for (title, test) in [("CARTES", (|c| !c.custom && !c.gauge) as fn(&model::Card) -> bool), ("À CRÉER", |c| c.custom && !c.gauge), ("MESURES", |c| c.gauge)] {
+            for (title, test) in [(tr("studio.layout.cards"), (|c| !c.custom && !c.gauge) as fn(&model::Card) -> bool), (tr("studio.layout.custom_cards"), |c| c.custom && !c.gauge), (tr("studio.layout.gauges"), |c| c.gauge)] {
                 ui.add_space(3.0); ui.label(RichText::new(title).font(bold(11.0)).color(MUTED));
-                for c in CARDS.iter().filter(|c| test(c) && (model::WIN || !c.windows_only)) { self.chip(ui, Drag::New(c.kind.into()), c, c.name, !c.custom && here.iter().any(|h| h == c.kind)) }
+                for c in CARDS.iter().filter(|c| test(c) && (model::WIN || !c.windows_only)) { self.chip(ui, Drag::New(c.kind.into()), c, tr(c.name), !c.custom && here.iter().any(|h| h == c.kind)) }
             }
             if !own.is_empty() {
-                ui.add_space(3.0); ui.label(RichText::new("PAS SUR CETTE PAGE").font(bold(11.0)).color(MUTED));
+                ui.add_space(3.0); ui.label(RichText::new(tr("studio.layout.not_on_this_page")).font(bold(11.0)).color(MUTED));
                 for (id, kind, title) in &own {
                     let Some(c) = model::info(kind) else { continue };
                     ui.horizontal(|ui| {
                         ui.scope(|ui| { ui.set_max_width(144.0); self.chip(ui, Drag::Own(id.clone()), c, if title.is_empty() { id } else { title }, false) });
-                        if !model::placed(&self.store.now.layout, id) && self.art.button(ui, "trash", "Supprimer pour de bon", RED).clicked() { model::list(&mut self.store.now.layout, "cards").retain(|c| c["id"] != id.as_str()) }
+                        if !model::placed(&self.store.now.layout, id) && self.art.button(ui, "trash", tr("studio.layout.delete_for_good"), RED).clicked() { model::list(&mut self.store.now.layout, "cards").retain(|c| c["id"] != id.as_str()) }
                     });
                 }
             }
@@ -247,7 +247,7 @@ impl Studio {
         ui.painter().rect(r, 11.0, if resp.hovered() && !used { FIELD } else { look::CARD }, Stroke::new(1.0, if resp.hovered() && !used { col } else { LINE }), StrokeKind::Inside);
         self.art.icon(ui, c.icon, r.left_center() + vec2(20.0, 0.0), 18.0, col);
         look::line(ui.painter(), r.left_center() + vec2(38.0, 0.0), Align2::LEFT_CENTER, name, font(13.5), if used { MUTED.gamma_multiply(0.6) } else { TEXT }, r.width() - 46.0);
-        let resp = resp.on_hover_text(if used { "Déjà sur cette page" } else { c.about });
+        let resp = resp.on_hover_text(if used { tr("studio.layout.already_here") } else { tr(c.about) });
         if resp.hovered() && !used && self.drag.is_none() { ui.ctx().set_cursor_icon(egui::CursorIcon::Grab) }
         if resp.drag_started() { self.drag = Some(d) } else if resp.clicked() { self.add(d) }
     }
@@ -259,103 +259,103 @@ impl Studio {
         let Some(info) = model::info(model::kind_of(&self.store.now.layout, &id)) else { return };
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::hover()); ui.painter().rect_filled(r, 10.0, look::hex(info.color).gamma_multiply(0.18)); self.art.icon(ui, info.icon, r.center(), 20.0, look::hex(info.color));
-            ui.label(RichText::new(info.name).font(bold(18.0)));
+            ui.label(RichText::new(tr(info.name)).font(bold(18.0)));
         });
-        look::small(ui, info.about);
-        if !info.gauge && id != "clock" { look::label(ui, "TAILLE"); let mut n = c["size"].as_u64().unwrap_or(2); if look::choices(ui, &mut n, &[(1, "Petite"), (2, "Moyenne"), (3, "Large")]) { c["size"] = n.into() } }
-        if !matches!(info.kind, "clock" | "media") { look::label(ui, "TITRE"); look::text(ui, &mut c, "title", if info.title.is_empty() { "Sans titre" } else { info.title }); if s(&c, "title").is_empty() { model::remove(&mut c, "title") } }
-        look::label(ui, "COULEUR"); look::color(ui, &mut c, "color", info.color, "Couleur de la carte");
+        look::small(ui, tr(info.about));
+        if !info.gauge && id != "clock" { look::label(ui, tr("studio.layout.card_size")); let mut n = c["size"].as_u64().unwrap_or(2); if look::choices(ui, &mut n, &[(1, tr("studio.layout.size_small")), (2, tr("studio.layout.size_medium")), (3, tr("studio.layout.size_large"))]) { c["size"] = n.into() } }
+        if !matches!(info.kind, "clock" | "media") { look::label(ui, tr("studio.layout.card_title")); look::text(ui, &mut c, "title", if info.title.is_empty() { tr("studio.untitled") } else { tr(info.title) }); if s(&c, "title").is_empty() { model::remove(&mut c, "title") } }
+        look::label(ui, tr("studio.layout.color")); look::color(ui, &mut c, "color", info.color, tr("studio.layout.card_color"));
         if c != before {
             let old = self.store.now.layout["pages"][self.page].clone();
             self.store.now.layout["pages"][self.page][&row][i] = c;
-            if !model::fits(&row, self.store.now.layout["pages"][self.page][&row].as_array().unwrap()) { self.store.now.layout["pages"][self.page] = old; self.fail("Pas assez de place dans cette rangée") }
+            if !model::fits(&row, self.store.now.layout["pages"][self.page][&row].as_array().unwrap()) { self.store.now.layout["pages"][self.page] = old; self.fail(tr("studio.layout.no_room")) }
         }
         if info.custom {
             if let Some(mut def) = model::card_mut(&mut self.store.now.layout, &id).map(|c| c.clone()) { let old = def.clone(); ui.add_space(6.0); self.options(ui, info.kind, &id, &mut def); if def != old { if let Some(c) = model::card_mut(&mut self.store.now.layout, &id) { *c = def } } }
         }
-        match info.kind { "games" if look::plain(ui, "Régler mes jeux").clicked() => self.section = Section::Games, "sounds" if look::plain(ui, "Ajouter mes sons").clicked() => self.section = Section::Sounds, "discord" | "trams" | "notion" | "mail" | "claude" if look::plain(ui, "Régler ce service").clicked() => self.section = Section::Services, _ => {} }
+        match info.kind { "games" if look::plain(ui, tr("studio.layout.set_up_games")).clicked() => self.section = Section::Games, "sounds" if look::plain(ui, tr("studio.layout.add_sounds")).clicked() => self.section = Section::Sounds, "discord" | "trams" | "notion" | "mail" | "claude" if look::plain(ui, tr("studio.layout.set_up_service")).clicked() => self.section = Section::Services, _ => {} }
         ui.add_space(12.0);
         ui.horizontal(|ui| {
             let n = self.store.now.layout["pages"][self.page][&row].as_array().map_or(0, |l| l.len()); let l = model::list(&mut self.store.now.layout["pages"][self.page], &row);
-            if ui.add_enabled_ui(i > 0, |ui| self.art.button(ui, "left", "Vers la gauche", TEXT)).inner.clicked() { l.swap(i, i - 1); self.sel = Some((row.clone(), i - 1)) }
-            if ui.add_enabled_ui(i + 1 < n, |ui| self.art.button(ui, "right", "Vers la droite", TEXT)).inner.clicked() { l.swap(i, i + 1); self.sel = Some((row.clone(), i + 1)) }
-            if look::danger(ui, "Enlever de la page").clicked() { self.remove(&row, i) }
+            if ui.add_enabled_ui(i > 0, |ui| self.art.button(ui, "left", tr("studio.move_left"), TEXT)).inner.clicked() { l.swap(i, i - 1); self.sel = Some((row.clone(), i - 1)) }
+            if ui.add_enabled_ui(i + 1 < n, |ui| self.art.button(ui, "right", tr("studio.move_right"), TEXT)).inner.clicked() { l.swap(i, i + 1); self.sel = Some((row.clone(), i + 1)) }
+            if look::danger(ui, tr("studio.layout.remove_card")).clicked() { self.remove(&row, i) }
         });
-        if info.custom { look::small(ui, "Une carte enlevée garde ses réglages : tu la retrouves en bas de la liste de gauche."); }
+        if info.custom { look::small(ui, tr("studio.layout.removed_card_hint")); }
     }
 
     fn page_inspector(&mut self, ui: &mut Ui) {
         let n = self.store.now.layout["pages"].as_array().map_or(0, |l| l.len());
-        ui.label(RichText::new("Page").font(bold(18.0))); look::small(ui, "Clique sur une carte pour la régler. Sur l'iPad, on change de page en glissant 2 doigts.");
+        ui.label(RichText::new(tr("studio.page.heading")).font(bold(18.0))); look::small(ui, tr("studio.page.hint"));
         let mut p = self.store.now.layout["pages"][self.page].clone(); let old = p.clone();
-        look::label(ui, "NOM"); look::text(ui, &mut p, "name", "Nom de la page");
+        look::label(ui, tr("studio.page.name")); look::text(ui, &mut p, "name", tr("studio.page.name_hint"));
         ui.add_space(6.0);
-        let mut auto = p["auto"] == "game"; if model::WIN && look::toggle(ui, &mut auto, "S'ouvre toute seule en jeu").changed() { p["auto"] = if auto { "game" } else { "" }.into() }
-        look::switch(ui, &mut p, "deck", true, "Afficher les boutons en bas");
+        let mut auto = p["auto"] == "game"; if model::WIN && look::toggle(ui, &mut auto, tr("studio.page.opens_in_game")).changed() { p["auto"] = if auto { "game" } else { "" }.into() }
+        look::switch(ui, &mut p, "deck", true, tr("studio.page.show_buttons"));
         if p != old { self.store.now.layout["pages"][self.page] = p; if auto { let me = self.page; for (i, q) in model::list(&mut self.store.now.layout, "pages").iter_mut().enumerate() { if i != me && q["auto"] == "game" { q["auto"] = "".into() } } } }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             let at = self.page;
-            if ui.add_enabled_ui(at > 0, |ui| self.art.button(ui, "left", "Avancer la page", TEXT)).inner.clicked() { model::list(&mut self.store.now.layout, "pages").swap(at, at - 1); self.page -= 1 }
-            if ui.add_enabled_ui(at + 1 < n, |ui| self.art.button(ui, "right", "Reculer la page", TEXT)).inner.clicked() { model::list(&mut self.store.now.layout, "pages").swap(at, at + 1); self.page += 1 }
-            if ui.add_enabled_ui(n < 9, |ui| self.art.button(ui, "copy", "Dupliquer", TEXT)).inner.clicked() {
+            if ui.add_enabled_ui(at > 0, |ui| self.art.button(ui, "left", tr("studio.page.move_earlier"), TEXT)).inner.clicked() { model::list(&mut self.store.now.layout, "pages").swap(at, at - 1); self.page -= 1 }
+            if ui.add_enabled_ui(at + 1 < n, |ui| self.art.button(ui, "right", tr("studio.page.move_later"), TEXT)).inner.clicked() { model::list(&mut self.store.now.layout, "pages").swap(at, at + 1); self.page += 1 }
+            if ui.add_enabled_ui(n < 9, |ui| self.art.button(ui, "copy", tr("studio.page.duplicate"), TEXT)).inner.clicked() {
                 let l = model::list(&mut self.store.now.layout, "pages"); let mut c = l[at].clone();
-                c["id"] = model::free_id(s(&c, "id"), |i| l.iter().any(|p| p["id"] == i)).into(); c["name"] = format!("{} (copie)", s(&c, "name")).into(); c["auto"] = "".into(); l.insert(at + 1, c); self.page += 1;
+                c["id"] = model::free_id(s(&c, "id"), |i| l.iter().any(|p| p["id"] == i)).into(); c["name"] = tr_with("studio.page.copy_of", &[("name", &s(&c, "name"))]).into(); c["auto"] = "".into(); l.insert(at + 1, c); self.page += 1;
             }
         });
-        if n > 1 && self.confirm(ui, "page", "Supprimer la page") { model::list(&mut self.store.now.layout, "pages").remove(self.page); self.page = self.page.min(n - 2) }
-        ui.add_space(8.0); look::toggle(ui, &mut self.follow, "L'iPad suit la page affichée ici");
+        if n > 1 && self.confirm(ui, "page", tr("studio.page.delete")) { model::list(&mut self.store.now.layout, "pages").remove(self.page); self.page = self.page.min(n - 2) }
+        ui.add_space(8.0); look::toggle(ui, &mut self.follow, tr("studio.page.ipad_follows"));
     }
 
     /// Réglages propres à chaque type de carte.
     fn options(&mut self, ui: &mut Ui, kind: &str, id: &str, c: &mut Value) {
         match kind {
-            "note" => { look::label(ui, "TEXTE"); look::long_text(ui, c, "text", "Écris ici…", 9); look::small(ui, "« [ ] » : case à cocher sur l'iPad.  « # » : titre.  « - » : liste."); }
+            "note" => { look::label(ui, tr("studio.note.text")); look::long_text(ui, c, "text", tr("studio.note.write_here"), 9); look::small(ui, tr("studio.note.marks")); }
             "agenda" => {
-                look::label(ui, "LIEN DE L'AGENDA (.ics)"); self.secret(ui, &format!("ics-{id}"), "Colle le lien ici");
-                look::small(ui, "Google Agenda : Paramètres de l'agenda → « Adresse secrète au format iCal ». ADE, Outlook et iCloud en donnent un aussi. Il vaut un mot de passe : il est gardé dans le coffre-fort du système.");
-                look::label(ui, "JOURS AFFICHÉS"); look::number(ui, c, "days", 1.0..=30.0, 7.0, " j");
+                look::label(ui, tr("studio.agenda.link")); self.secret(ui, &format!("ics-{id}"), tr("studio.agenda.paste_here"));
+                look::small(ui, tr("studio.agenda.where_to_find"));
+                look::label(ui, tr("studio.agenda.days_shown")); look::number(ui, c, "days", 1.0..=30.0, 7.0, &tr_with("unit.days", &[("value", &"")]));
             }
-            "weather" => { look::small(ui, "Utilise la ville choisie dans Services, ou une autre :"); if let Some(p) = self.city(ui, id) { c["latitude"] = p["latitude"].clone(); c["longitude"] = p["longitude"].clone(); c["title"] = s(&p, "name").split(',').next().unwrap_or("").into() } }
+            "weather" => { look::small(ui, tr("studio.weather.which_city")); if let Some(p) = self.city(ui, id) { c["latitude"] = p["latitude"].clone(); c["longitude"] = p["longitude"].clone(); c["title"] = s(&p, "name").split(',').next().unwrap_or("").into() } }
             "rss" => {
-                look::label(ui, "ADRESSES (4 AU PLUS)"); look::long_text(ui, c, "url", "https://…", 3);
+                look::label(ui, tr("studio.rss.addresses")); look::long_text(ui, c, "url", "https://…", 3);
                 for (n, u) in [("Le Monde", "https://www.lemonde.fr/rss/une.xml"), ("Numerama", "https://www.numerama.com/feed/"), ("Korben", "https://korben.info/feed"), ("L'Équipe", "https://dwh.lequipe.fr/api/edito/rss?path=/")] {
                     if ui.add(egui::Button::new(RichText::new(format!("+ {n}")).size(12.5).color(CYAN)).fill(FIELD)).clicked() && !s(c, "url").contains(u) { c["url"] = format!("{}\n{u}", s(c, "url")).trim().into() }
                 }
             }
             "countdown" => self.dates(ui, c),
             "command" | "gauge" => {
-                look::label(ui, "COMMANDE"); look::long_text(ui, c, "cmd", if model::WIN { "powershell -c \"Get-Date\"" } else { "uptime -p" }, 2);
-                if kind == "gauge" { look::small(ui, "Elle doit afficher un nombre."); ui.horizontal(|ui| { ui.label("Unité"); ui.scope(|ui| { ui.set_max_width(70.0); look::text(ui, c, "unit", "%"); }); }); look::label(ui, "MAXIMUM"); let mut m = c["max"].as_f64().unwrap_or(100.0); if ui.add(egui::DragValue::new(&mut m).range(0.1..=1e9)).changed() { c["max"] = json!(m) } }
-                else { look::switch(ui, c, "big", false, "En grand"); }
-                look::label(ui, "TOUTES LES"); look::number(ui, c, "every", 2.0..=600.0, 60.0, " s"); look::small(ui, "Elle s'exécute avec tes droits, sur ce PC. L'iPad n'en reçoit que le résultat.");
+                look::label(ui, tr("studio.command.heading")); look::long_text(ui, c, "cmd", if model::WIN { "powershell -c \"Get-Date\"" } else { "uptime -p" }, 2);
+                if kind == "gauge" { look::small(ui, tr("studio.command.must_print_number")); ui.horizontal(|ui| { ui.label(tr("studio.command.unit")); ui.scope(|ui| { ui.set_max_width(70.0); look::text(ui, c, "unit", "%"); }); }); look::label(ui, tr("studio.command.maximum")); let mut m = c["max"].as_f64().unwrap_or(100.0); if ui.add(egui::DragValue::new(&mut m).range(0.1..=1e9)).changed() { c["max"] = json!(m) } }
+                else { look::switch(ui, c, "big", false, tr("studio.command.large_text")); }
+                look::label(ui, tr("studio.command.every")); look::number(ui, c, "every", 2.0..=600.0, 60.0, " s"); look::small(ui, tr("studio.command.runs_as_you"));
             }
             "photo" => {
-                look::label(ui, "IMAGE OU DOSSIER"); look::text(ui, c, "path", "Chemin");
-                let k = format!("photo-{id}"); ui.horizontal(|ui| { if look::plain(ui, "Une image").clicked() { self.browse(&k, "Images", IMAGES) } if look::plain(ui, "Un dossier").clicked() { self.browse(&k, "", &[]) } });
+                look::label(ui, tr("studio.photo.source")); look::text(ui, c, "path", tr("studio.photo.path"));
+                let k = format!("photo-{id}"); ui.horizontal(|ui| { if look::plain(ui, tr("studio.photo.pick_picture")).clicked() { self.browse(&k, tr("studio.picture_files"), IMAGES) } if look::plain(ui, tr("studio.photo.pick_folder")).clicked() { self.browse(&k, "", &[]) } });
                 if let Some(p) = self.take(&k) { c["path"] = p.into() }
-                look::label(ui, "CHANGER TOUTES LES"); look::number(ui, c, "every", 1.0..=120.0, 5.0, " min"); look::switch(ui, c, "shuffle", false, "Dans le désordre");
+                look::label(ui, tr("studio.photo.change_every")); look::number(ui, c, "every", 1.0..=120.0, 5.0, " min"); look::switch(ui, c, "shuffle", false, tr("studio.photo.shuffle"));
             }
-            "graph" => { look::label(ui, "COURBES"); for (k, n) in [("cpu", "CPU"), ("gpu", "GPU"), ("temp", "Température"), ("ram", "RAM"), ("net", "Réseau")] { let l = model::list(c, "curves"); let mut on = l.iter().any(|x| x == k); if look::toggle(ui, &mut on, n).changed() { if on { l.push(k.into()) } else { l.retain(|x| x != k) } } } }
-            "timer" => { look::label(ui, "TRAVAIL"); look::number(ui, c, "work", 5.0..=90.0, 25.0, " min"); look::label(ui, "PAUSE"); look::number(ui, c, "rest", 1.0..=30.0, 5.0, " min"); }
+            "graph" => { look::label(ui, tr("studio.graph.curves")); for (k, n) in ["cpu", "gpu", "temp", "ram", "net"].map(|k| (k, model::info(k).map_or("", |c| tr(c.name)))) { let l = model::list(c, "curves"); let mut on = l.iter().any(|x| x == k); if look::toggle(ui, &mut on, n).changed() { if on { l.push(k.into()) } else { l.retain(|x| x != k) } } } }
+            "timer" => { look::label(ui, tr("studio.timer.work")); look::number(ui, c, "work", 5.0..=90.0, 25.0, " min"); look::label(ui, tr("studio.timer.rest")); look::number(ui, c, "rest", 1.0..=30.0, 5.0, " min"); }
             "launcher" => {
-                look::label(ui, "BOUTONS"); let mut l = c["buttons"].as_array().cloned().unwrap_or_default(); let mut open = self.drafts.get("launcher").and_then(|t| t.parse().ok()).unwrap_or(0usize);
+                look::label(ui, tr("studio.launcher.buttons")); let mut l = c["buttons"].as_array().cloned().unwrap_or_default(); let mut open = self.drafts.get("launcher").and_then(|t| t.parse().ok()).unwrap_or(0usize);
                 self.buttons(ui, &mut l, &mut open, true); self.drafts.insert("launcher".into(), open.to_string()); if c["buttons"].as_array() != Some(&l) { c["buttons"] = l.into() }
             }
-            "procs" => { look::small(ui, "Rien à régler : les programmes qui utilisent le plus le processeur."); }
-            "mixer" => { look::small(ui, "Rien à régler : une ligne par app qui fait du son, avec − / + / muet."); }
+            "procs" => { look::small(ui, tr("studio.procs.nothing_to_set")); }
+            "mixer" => { look::small(ui, tr("studio.mixer.nothing_to_set")); }
             _ => {}
         }
     }
 
     fn dates(&mut self, ui: &mut Ui, c: &mut Value) {
-        look::label(ui, "DATES"); let now = preview::civil(preview::local().div_euclid(86400)); let mut gone = None;
+        look::label(ui, tr("studio.countdown.dates")); let now = preview::civil(preview::local().div_euclid(86400)); let (mut gone, months) = (None, lang::list("date.months"));
         for (i, e) in model::list(c, "events").iter_mut().enumerate() {
             Frame::new().fill(FIELD).corner_radius(12).inner_margin(Margin::same(10)).show(ui, |ui| {
-                ui.horizontal(|ui| { ui.scope(|ui| { ui.set_max_width(ui.available_width() - 42.0); look::text(ui, e, "label", "Vacances, exam, sortie d'un jeu…"); }); if self.art.button(ui, "trash", "Supprimer", RED).clicked() { gone = Some(i) } });
+                ui.horizontal(|ui| { ui.scope(|ui| { ui.set_max_width(ui.available_width() - 42.0); look::text(ui, e, "label", tr("studio.countdown.label_hint")); }); if self.art.button(ui, "trash", tr("studio.delete"), RED).clicked() { gone = Some(i) } });
                 let (mut y, mut m, mut d) = preview::date(s(e, "date")).unwrap_or(now); let old = (y, m, d);
                 ui.horizontal(|ui| {
-                    ui.add(egui::DragValue::new(&mut d).range(1..=31)); egui::ComboBox::from_id_salt(("mois", i)).width(92.0).selected_text(preview::MONTHS[m as usize - 1]).show_ui(ui, |ui| for (n, t) in preview::MONTHS.iter().enumerate() { ui.selectable_value(&mut m, n as u32 + 1, *t); });
+                    ui.add(egui::DragValue::new(&mut d).range(1..=31)); egui::ComboBox::from_id_salt(("mois", i)).width(92.0).selected_text(months[m as usize - 1]).show_ui(ui, |ui| for (n, t) in months.iter().enumerate() { ui.selectable_value(&mut m, n as u32 + 1, *t); });
                     ui.add(egui::DragValue::new(&mut y).range(now.0..=now.0 + 50).custom_formatter(|n, _| format!("{n:.0}")));
                 });
                 while preview::date(&format!("{y}-{m}-{d}")).is_none() && d > 28 { d -= 1 }           // 31 avril -> 30 avril
@@ -363,7 +363,7 @@ impl Studio {
             });
         }
         if let Some(i) = gone { model::list(c, "events").remove(i); }
-        if look::plain(ui, "+ Ajouter une date").clicked() { let (y, m, d) = preview::civil(preview::local().div_euclid(86400) + 7); model::list(c, "events").push(json!({"label": "", "date": format!("{y}-{m:02}-{d:02}")})) }
+        if look::plain(ui, tr("studio.countdown.add_date")).clicked() { let (y, m, d) = preview::civil(preview::local().div_euclid(86400) + 7); model::list(c, "events").push(json!({"label": "", "date": format!("{y}-{m:02}-{d:02}")})) }
     }
 
     /// Fenêtre de choix d'une app ou d'un pictogramme.
@@ -371,12 +371,12 @@ impl Studio {
         let Some(mut p) = self.picker.take() else { return };
         let mut got = None;
         let m = egui::Modal::new(egui::Id::unique("choix")).show(ctx, |ui| {
-            ui.set_width(560.0); ui.label(RichText::new(if p.icons { "Choisir un pictogramme" } else { "Choisir une app" }).font(bold(18.0)));
-            if !p.icons { ui.add(egui::TextEdit::singleline(&mut p.search).hint_text("Chercher…").desired_width(f32::INFINITY).margin(Margin::symmetric(10, 8))).request_focus(); }
+            ui.set_width(560.0); ui.label(RichText::new(if p.icons { tr("studio.choose_icon") } else { tr("studio.choose_app") }).font(bold(18.0)));
+            if !p.icons { ui.add(egui::TextEdit::singleline(&mut p.search).hint_text(tr("studio.search_hint")).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 8))).request_focus(); }
             ScrollArea::vertical().max_height(400.0).min_scrolled_height(400.0).auto_shrink(false).show(ui, |ui| ui.horizontal_wrapped(|ui| {
                 if p.icons { for n in self.art.names.clone() { let (r, resp) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::click()); resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &n)); ui.painter().rect(r, 12.0, FIELD, Stroke::new(1.0, if resp.hovered() { VIOLET } else { LINE }), StrokeKind::Inside); self.art.icon(ui, &n, r.center(), 28.0, if resp.hovered() { CYAN } else { TEXT }); if resp.clicked() { got = Some(n) } } return }
                 let q = model::slug(&p.search); let all = p.search.trim().is_empty();
-                if self.apps.is_empty() { ui.spinner(); ui.label("Lecture des apps du PC…"); }
+                if self.apps.is_empty() { ui.spinner(); ui.label(tr("studio.reading_apps")); }
                 for n in self.apps.clone().into_iter().filter(|n| all || model::slug(n).contains(&q)).take(400) {
                     let (r, resp) = ui.allocate_exact_size(vec2(172.0, 46.0), Sense::click()); resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &n));
                     if !ui.is_rect_visible(r) { continue }
@@ -387,13 +387,14 @@ impl Studio {
                     if resp.on_hover_text(&n).clicked() { got = Some(n) }
                 }
             }));
-            look::plain(ui, "Fermer").clicked()
+            look::plain(ui, tr("studio.close")).clicked()
         });
         if let Some(g) = got { self.picked.insert(p.key, g); } else if !m.inner && !m.should_close() { self.picker = Some(p) }
     }
 
     /// Tout ce qui tourne même quand on ne regarde pas : messages reçus, enregistrement, raccourcis.
     pub fn update(&mut self, ctx: &egui::Context) {
+        lang::choose(s(&self.store.now.config, "lang"));
         self.receive();
         let pages = self.store.now.layout["pages"].as_array().map_or(1, |l| l.len().max(1)); self.page = self.page.min(pages - 1);
         if self.store.tick() { self.eng.press("reload") }
@@ -432,5 +433,5 @@ impl eframe::App for Studio {
 
 /// Nom court d'une action, pour les listes.
 pub fn describe(a: &Action) -> String {
-    match a { Action::App(n) => n.clone(), Action::Open(n) | Action::Shell(n) => n.clone(), Action::Page(n) => match n.as_str() { "next" => "Page suivante".into(), "prev" => "Page précédente".into(), n => format!("Page {n}") }, _ => model::ACTIONS[a.index()].0.into() }
+    match a { Action::App(n) => n.clone(), Action::Open(n) | Action::Shell(n) => n.clone(), Action::Page(n) => match n.as_str() { "next" => tr("action.next_page").into(), "prev" => tr("action.previous_page").into(), n => tr_with("page.numbered", &[("number", &n)]) }, _ => tr(model::ACTIONS[a.index()].0).into() }
 }

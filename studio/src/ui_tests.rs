@@ -1,7 +1,7 @@
 //! Tests de l'interface, sans fenêtre : on clique et on glisse comme un utilisateur.
 //! `IPAD_STUDIO_SHOTS=dossier cargo test` enregistre en plus une image de chaque section (données inventées).
 
-use crate::{app::{SECTIONS, Section, Studio}, model::s, preview::Drag, store::Store};
+use crate::{app::{SECTIONS, Section, Studio}, lang::tr, model::s, preview::Drag, store::Store};
 use eframe::egui::{self, Vec2, pos2};
 use egui_kittest::{Harness, kittest::Queryable};
 use serde_json::{Value, json};
@@ -136,10 +136,22 @@ fn sounds_are_hidden_renamed_moved_and_deleted() {
 }
 
 #[test]
+fn the_language_changes_everywhere_but_in_your_own_names() {
+    let mut h = studio("lang"); let st = me(&mut h); st.section = Section::System;
+    st.store.now.buttons = json!([{"id": "lock", "label": "Verrouiller", "cmd": "@lock"}, {"id": "b", "label": "Ma musique", "cmd": "@mic"}]);
+    st.store.now.layout = json!({"pages": [{"id": "travail", "name": "Travail"}, {"id": "p", "name": "Chez moi"}], "cards": [{"id": "l", "type": "launcher", "buttons": [{"id": "m", "label": "Muet"}]}]}); st.store.save(); h.run_steps(2);
+    let names = |h: &mut Harness<'static, Option<Studio>>| { let n = &me(h).store.now; [&n.buttons[0]["label"], &n.buttons[1]["label"], &n.layout["pages"][0]["name"], &n.layout["pages"][1]["name"], &n.layout["cards"][0]["buttons"][0]["label"]].map(|v| v.as_str().unwrap().to_string()) };
+    h.get_by_label("English").click(); h.run_steps(3);
+    assert_eq!(me(&mut h).store.now.config["lang"], "en"); assert_eq!(names(&mut h), ["Lock", "Ma musique", "Work", "Chez moi", "Mute"]); assert_eq!(me(&mut h).store.now.layout["pages"][0]["id"], "travail");
+    h.get_by_label("Buttons").click(); h.run_steps(2); assert!(h.query_by_label("Delete this button (Ctrl+Z to undo)").is_some());
+    if me(&mut h).store.pending() { me(&mut h).store.save(); } h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z); h.run_steps(3); assert_eq!(names(&mut h)[0], "Verrouiller"); assert!(h.query_by_label("Supprimer ce bouton (Ctrl+Z pour annuler)").is_some());          // annulé comme le reste
+}
+
+#[test]
 fn pictures() {
     let Some(out) = std::env::var_os("IPAD_STUDIO_SHOTS").map(PathBuf::from) else { return };
     fs::create_dir_all(&out).unwrap(); let mut h = studio("shots"); fake(me(&mut h));
-    for (sec, name, _) in SECTIONS { let st = me(&mut h); st.section = *sec; fake(st); if *sec == Section::Layout { st.sel = Some(("bottom".into(), 0)) } h.run_steps(8); fake(me(&mut h)); h.run_steps(2); h.render().unwrap().save(out.join(format!("{}.png", crate::model::slug(name)))).unwrap() }
+    for (sec, name, _) in SECTIONS { let st = me(&mut h); st.section = *sec; fake(st); if *sec == Section::Layout { st.sel = Some(("bottom".into(), 0)) } h.run_steps(8); fake(me(&mut h)); h.run_steps(2); h.render().unwrap().save(out.join(format!("{}.png", crate::model::slug(tr(name))))).unwrap() }
     let st = me(&mut h); st.section = Section::Layout; st.sel = None; for t in 1..crate::model::TEMPLATES.len() - 1 { let st = me(&mut h); st.page = crate::model::add_page(&mut st.store.now.layout, &crate::model::TEMPLATES[t]); fake(st); h.run_steps(8); h.render().unwrap().save(out.join(format!("page-{t}.png"))).unwrap() }
     // images du README
     for (n, sec, theme) in [("studio", Section::Layout, 1), ("studio-theme", Section::Theme, 2)] {

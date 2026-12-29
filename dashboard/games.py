@@ -2,6 +2,7 @@
 Rien n'est injecté dans les jeux : on lit seulement les fenêtres ouvertes, les fichiers de Steam et le registre."""
 import base64, glob, io, json, os, re, shlex, time
 import art, providers
+from lang import tr
 WIN, system = providers.WIN, providers.system
 if WIN:
     import ctypes, psutil, winreg
@@ -84,7 +85,7 @@ def when(t, now=None):
     if not t: return ""
     day = lambda s: time.mktime(time.localtime(s)[:3] + (12, 0, 0, 0, 0, -1)) // 86400
     n = int(day(now or time.time()) - day(t))
-    return "aujourd'hui" if n < 1 else "hier" if n == 1 else "il y a %d j" % n if n < 60 else "il y a %d mois" % (n // 30)
+    return tr("games.today") if n < 1 else tr("games.yesterday") if n == 1 else tr("games.days_ago", days=n) if n < 60 else tr("games.months_ago", months=n // 30)
 
 
 TOOLS = re.compile(r"unins|redist|crash|setup|install|vc_|dxweb|dotnet|dowser|updater|helper|config|server", re.I)
@@ -187,12 +188,12 @@ def detect(wins, steam_id, full):
         if mine: return mine["id"], mine["label"], "", t0
         if (base in ("java.exe", "javaw.exe") and cls in ("GLFW30", "LWJGL")) or base == "minecraft.windows.exe":
             m = re.match(r"Minecraft\S*\s*(.*)", title)
-            return "game-minecraft", "Minecraft", (m.group(1) if m else title).replace("Singleplayer", "Solo").replace("Multiplayer", "Multijoueur"), t0
+            return "game-minecraft", "Minecraft", (m.group(1) if m else title).replace("Singleplayer", tr("games.singleplayer")).replace("Multiplayer", tr("games.multiplayer")), t0
         if base == "horizon-client.exe": return "game-minecraft-rust", "Minecraft Rust", "", t0
         if base == "robloxplayerbeta.exe": return "game-roblox", "Roblox", "", t0
     if steam_id:
         i = "game-steam-%d" % steam_id
-        return i, full[i]["label"] if i in full else "Jeu Steam", "", 0
+        return i, full[i]["label"] if i in full else tr("games.steam_game"), "", 0
     for title, cls, exe, t0 in wins:
         m = FOLDERS.search(exe)
         if m and m.group(1).lower() not in NOT_GAMES: return slug(m.group(1)), m.group(1), "", t0
@@ -202,10 +203,10 @@ def detect(wins, steam_id, full):
 LAUNCHERS = {"sklauncher.exe": ("game-minecraft", "SKlauncher"), "horizon-launcher.exe": ("game-minecraft-rust", "Horizon")}
 def starting(wins, full):
     """Jeu pas encore ouvert : on vient de toucher sa tuile, ou son lanceur est à l'écran."""
-    if _now["tap"] and time.monotonic() - _now["tap"][1] < 40 and _now["tap"][0] in full: return _now["tap"][0], "Lancement…"
+    if _now["tap"] and time.monotonic() - _now["tap"][1] < 40 and _now["tap"][0] in full: return _now["tap"][0], tr("games.starting")
     for _, _, exe, _ in wins:
         i, name = LAUNCHERS.get(os.path.basename(exe).lower(), ("", ""))
-        if i in full: return i, name + " est ouvert"
+        if i in full: return i, tr("games.launcher_open", launcher=name)
     return None
 
 

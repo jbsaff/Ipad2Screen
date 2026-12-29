@@ -1,6 +1,7 @@
 //! Ce que le Studio sait du dashboard : les cartes qui existent, leurs tailles, les actions des boutons, les couleurs.
-//! Aucune interface ici : tout se teste avec `cargo test`.
+//! Les textes y sont nommés (`card.clock.name`, voir `lang.rs`) et traduits au moment d'être affichés. Aucune interface ici : tout se teste avec `cargo test`.
 
+use crate::lang::{tr, tr_with};
 use serde_json::{Value, json};
 
 pub const WIN: bool = cfg!(windows);
@@ -30,36 +31,36 @@ const fn gauge(c: Card) -> Card { Card { gauge: true, ..c } }
 const fn windows(c: Card) -> Card { Card { windows_only: true, ..c } }
 
 pub const CARDS: &[Card] = &[
-    card("clock", "Horloge", "Heure, date, météo du moment", "clock", "#35d6bf", ""),
-    card("media", "Musique", "Titre, pochette, lecture, volume", "music", "#35d6bf", ""),
-    windows(card("games", "Jeux", "Tes jeux, et le jeu en cours en grand", "gamepad", "#35d6bf", "MES JEUX")),
-    card("discord", "Discord", "Salon vocal, micro, casque, volume", "headphones", "#8c96ff", "DISCORD"),
-    card("sounds", "Bruitages", "Les sons de Discord et les tiens", "music", "#35d6bf", "BRUITAGES"),
-    card("claude", "Claude", "Utilisation et sessions Claude Code", "robot", "#a78bfa", "CLAUDE"),
-    card("trams", "Trams", "Prochains passages TCL (Lyon)", "pin", "#35d6bf", "TRAMS"),
-    card("notion", "Tâches Notion", "Tâches du jour et prochain DS", "check", "#7fd1ae", "AUJOURD'HUI"),
-    card("mail", "Mails", "Gmail et IMAP : les urgents", "mail", "#ff8ab4", "MAILS URGENTS"),
-    custom(card("note", "Note", "Texte et cases à cocher sur l'iPad", "pencil", "#f5c451", "NOTE")),
-    custom(card("agenda", "Agenda", "Google, Outlook, ADE… par lien .ics", "calendar", "#8c96ff", "AGENDA")),
-    custom(card("weather", "Prévisions", "Météo des 6 prochains jours", "cloud", "#56d6e6", "MÉTÉO")),
-    custom(card("countdown", "Compte à rebours", "Jours avant une date", "star", "#a78bfa", "COMPTE À REBOURS")),
-    custom(card("timer", "Minuteur", "Travail / pause (Pomodoro)", "bell", "#ff8ab4", "MINUTEUR")),
-    custom(card("rss", "Actus", "Titres de tes sites (flux RSS)", "globe", "#ff8ab4", "ACTUS")),
-    custom(card("photo", "Photos", "Une image ou un diaporama", "image", "#35d6bf", "")),
-    custom(card("graph", "Courbes", "5 minutes de CPU, GPU, température…", "chart", "#56d6e6", "COURBES")),
-    custom(card("procs", "Programmes", "Ce qui utilise le plus le PC", "bolt", "#f5c451", "PROGRAMMES")),
-    custom(card("mixer", "Volumes", "Le volume de chaque app", "music", "#35d6bf", "VOLUMES")),
-    custom(card("launcher", "Raccourcis", "Une grille de boutons en plus", "rocket", "#35d6bf", "RACCOURCIS")),
-    custom(card("command", "Commande", "Le résultat de ta propre commande", "terminal", "#7fd1ae", "COMMANDE")),
-    gauge(card("cpu", "CPU", "Processeur", "bolt", "#56d6e6", "CPU")),
-    gauge(card("ram", "RAM", "Mémoire", "chart", "#a78bfa", "RAM")),
-    gauge(card("temp", "Température", "Rouge à partir de 90 °C", "fire", "#f5c451", "TEMP")),
-    gauge(card("gpu", "GPU", "Carte graphique", "gamepad", "#7fd1ae", "GPU")),
-    gauge(card("disk", "Disque", "Espace utilisé", "folder", "#ff8ab4", "DISQUE")),
-    gauge(card("net", "Réseau", "Débit et ping", "wifi", "#35d6bf", "RÉSEAU")),
-    gauge(card("ping", "Ping", "Temps de réponse d'Internet", "wifi", "#35d6bf", "PING")),
-    gauge(card("battery", "Batterie", "Batterie du PC portable", "bolt", "#7fd1ae", "BATTERIE")),
-    gauge(custom(card("gauge", "Ma mesure", "Un nombre donné par ta commande", "terminal", "#a78bfa", "MESURE"))),
+    card("clock", "card.clock.name", "card.clock.about", "clock", "#35d6bf", ""),
+    card("media", "card.media.name", "card.media.about", "music", "#35d6bf", ""),
+    windows(card("games", "card.games.name", "card.games.about", "gamepad", "#35d6bf", "card.games.title")),
+    card("discord", "card.discord.name", "card.discord.about", "headphones", "#8c96ff", "card.discord.title"),
+    card("sounds", "card.sounds.name", "card.sounds.about", "music", "#35d6bf", "card.sounds.title"),
+    card("claude", "card.claude.name", "card.claude.about", "robot", "#a78bfa", "card.claude.title"),
+    card("trams", "card.trams.name", "card.trams.about", "pin", "#35d6bf", "card.trams.title"),
+    card("notion", "card.notion.name", "card.notion.about", "check", "#7fd1ae", "card.notion.title"),
+    card("mail", "card.mail.name", "card.mail.about", "mail", "#ff8ab4", "card.mail.title"),
+    custom(card("note", "card.note.name", "card.note.about", "pencil", "#f5c451", "card.note.title")),
+    custom(card("agenda", "card.agenda.name", "card.agenda.about", "calendar", "#8c96ff", "card.agenda.title")),
+    custom(card("weather", "card.weather.name", "card.weather.about", "cloud", "#56d6e6", "card.weather.title")),
+    custom(card("countdown", "card.countdown.name", "card.countdown.about", "star", "#a78bfa", "card.countdown.title")),
+    custom(card("timer", "card.timer.name", "card.timer.about", "bell", "#ff8ab4", "card.timer.title")),
+    custom(card("rss", "card.rss.name", "card.rss.about", "globe", "#ff8ab4", "card.rss.title")),
+    custom(card("photo", "card.photo.name", "card.photo.about", "image", "#35d6bf", "")),
+    custom(card("graph", "card.graph.name", "card.graph.about", "chart", "#56d6e6", "card.graph.title")),
+    custom(card("procs", "card.procs.name", "card.procs.about", "bolt", "#f5c451", "card.procs.title")),
+    custom(card("mixer", "card.mixer.name", "card.mixer.about", "music", "#35d6bf", "card.mixer.title")),
+    custom(card("launcher", "card.launcher.name", "card.launcher.about", "rocket", "#35d6bf", "card.launcher.title")),
+    custom(card("command", "card.command.name", "card.command.about", "terminal", "#7fd1ae", "card.command.title")),
+    gauge(card("cpu", "card.cpu.name", "card.cpu.about", "bolt", "#56d6e6", "card.cpu.title")),
+    gauge(card("ram", "card.ram.name", "card.ram.about", "chart", "#a78bfa", "card.ram.title")),
+    gauge(card("temp", "card.temp.name", "card.temp.about", "fire", "#f5c451", "card.temp.title")),
+    gauge(card("gpu", "card.gpu.name", "card.gpu.about", "gamepad", "#7fd1ae", "card.gpu.title")),
+    gauge(card("disk", "card.disk.name", "card.disk.about", "folder", "#ff8ab4", "card.disk.title")),
+    gauge(card("net", "card.net.name", "card.net.about", "wifi", "#35d6bf", "card.net.title")),
+    gauge(card("ping", "card.ping.name", "card.ping.about", "wifi", "#35d6bf", "card.ping.title")),
+    gauge(card("battery", "card.battery.name", "card.battery.about", "bolt", "#7fd1ae", "card.battery.title")),
+    gauge(custom(card("gauge", "card.gauge.name", "card.gauge.about", "terminal", "#a78bfa", "card.gauge.title"))),
 ];
 
 pub fn info(kind: &str) -> Option<&'static Card> { CARDS.iter().find(|c| c.kind == kind) }
@@ -103,17 +104,17 @@ fn place(id: &str, size: u8) -> Value { json!({"id": id, "size": size}) }
 #[cfg(test)]
 fn places(ids: &[(&str, u8)]) -> Value { ids.iter().map(|(i, n)| place(i, *n)).collect() }
 
-/// Pages prêtes à l'emploi : (nom, description, haut, mesures, bas). Une carte à créer est écrite `+type`.
-pub type Template = (&'static str, &'static str, &'static [(&'static str, u8)], &'static [(&'static str, u8)], &'static [(&'static str, u8)]);
+/// Pages prêtes à l'emploi : (nom, description, haut, mesures, bas, identifiant, le même dans toutes les langues). Une carte à créer est écrite `+type`.
+pub type Template = (&'static str, &'static str, &'static [(&'static str, u8)], &'static [(&'static str, u8)], &'static [(&'static str, u8)], &'static str);
 pub const TEMPLATES: &[Template] = &[
-    ("Jeu", "Jeux, Discord et Claude", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("temp", 2), ("gpu", 2), ("net", 2)], &[("games", 2), ("discord", 1), ("claude", 1)]),
-    ("Travail", "Trams, tâches, mails et Claude", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("temp", 2), ("disk", 2), ("net", 2)], &[("trams", 2), ("notion", 2), ("mail", 2), ("claude", 2)]),
-    ("Étudiant", "Agenda, note, minuteur, compte à rebours", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("battery", 2), ("net", 2)], &[("+agenda", 2), ("+note", 2), ("+timer", 1), ("+countdown", 1)]),
-    ("Performances", "Grandes courbes et programmes gourmands", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("gpu", 2), ("temp", 2), ("ram", 2), ("disk", 2), ("net", 2)], &[("+graph", 3), ("+procs", 2)]),
-    ("Stream", "Raccourcis, volumes de chaque app, vocal", &[("clock", 2), ("+launcher", 2)], &[("cpu", 2), ("gpu", 2), ("temp", 2), ("ping", 2), ("net", 2)], &[("+mixer", 2), ("discord", 1), ("+rss", 2)]),
-    ("Vocal", "Discord, bruitages et volumes", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("temp", 2), ("ping", 2), ("net", 2)], &[("discord", 1), ("sounds", 2), ("+mixer", 2)]),
-    ("Salon", "Horloge, musique, photos et météo", &[("clock", 2), ("media", 2)], &[], &[("+photo", 3), ("+weather", 1)]),
-    ("Page vide", "À remplir comme tu veux", &[("clock", 2), ("media", 2)], &[], &[]),
+    ("template.game.name", "template.game.about", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("temp", 2), ("gpu", 2), ("net", 2)], &[("games", 2), ("discord", 1), ("claude", 1)], "jeu"),
+    ("template.work.name", "template.work.about", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("temp", 2), ("disk", 2), ("net", 2)], &[("trams", 2), ("notion", 2), ("mail", 2), ("claude", 2)], "travail"),
+    ("template.student.name", "template.student.about", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("battery", 2), ("net", 2)], &[("+agenda", 2), ("+note", 2), ("+timer", 1), ("+countdown", 1)], "etudiant"),
+    ("template.performance.name", "template.performance.about", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("gpu", 2), ("temp", 2), ("ram", 2), ("disk", 2), ("net", 2)], &[("+graph", 3), ("+procs", 2)], "performances"),
+    ("template.stream.name", "template.stream.about", &[("clock", 2), ("+launcher", 2)], &[("cpu", 2), ("gpu", 2), ("temp", 2), ("ping", 2), ("net", 2)], &[("+mixer", 2), ("discord", 1), ("+rss", 2)], "stream"),
+    ("template.voice.name", "template.voice.about", &[("clock", 2), ("media", 2)], &[("cpu", 2), ("ram", 2), ("temp", 2), ("ping", 2), ("net", 2)], &[("discord", 1), ("sounds", 2), ("+mixer", 2)], "vocal"),
+    ("template.living_room.name", "template.living_room.about", &[("clock", 2), ("media", 2)], &[], &[("+photo", 3), ("+weather", 1)], "salon"),
+    ("template.empty.name", "template.empty.about", &[("clock", 2), ("media", 2)], &[], &[], "page-vide"),
 ];
 
 /// Sous Linux, un modèle fait pour des cartes Windows (jeux) n'est pas proposé.
@@ -121,8 +122,8 @@ pub fn offered(t: &Template) -> bool { WIN || !t.4.iter().any(|(k, _)| info(k.tr
 
 /// Ajoute une page tirée d'un modèle, avec les cartes qu'elle demande. Renvoie son numéro.
 pub fn add_page(layout: &mut Value, t: &Template) -> usize {
-    let id = free_id(t.0, |i| layout["pages"].as_array().is_some_and(|l| l.iter().any(|p| p["id"] == i)));
-    let mut page = json!({"id": id, "name": t.0, "auto": "", "deck": true});
+    let id = free_id(t.5, |i| layout["pages"].as_array().is_some_and(|l| l.iter().any(|p| p["id"] == i)));
+    let mut page = json!({"id": id, "name": tr(t.0), "auto": "", "deck": true});
     for (row, ids) in [("top", t.2), ("stats", t.3), ("bottom", t.4)] {
         let mut out = vec![];
         for (kind, size) in ids {
@@ -142,7 +143,7 @@ pub fn add_card(layout: &mut Value, kind: &str) -> String {
     let id = free_id(kind, |i| info(i).is_some_and(|c| !c.custom) || layout["cards"].as_array().is_some_and(|l| l.iter().any(|c| c["id"] == i)));
     let mut c = json!({"id": id, "type": kind, "title": ""});
     let extra = match kind {
-        "note" => json!({"text": "# À faire\n[ ] Une chose à cocher\n[ ] Une autre"}),
+        "note" => json!({"text": tr("studio.note.example")}),
         "timer" => json!({"work": 25, "rest": 5}),
         "graph" => json!({"curves": ["cpu", "gpu", "temp"]}),
         "photo" => json!({"path": "", "every": 5}),
@@ -172,7 +173,7 @@ pub fn normalize(layout: &mut Value, gaming: bool) {
     pages.retain(|p| p.is_object());
     for (n, p) in pages.iter_mut().enumerate() {
         if !p["id"].is_string() { p["id"] = format!("p{}", n + 1).into() }
-        if !p["name"].is_string() { p["name"] = format!("Page {}", n + 1).into() }
+        if !p["name"].is_string() { p["name"] = tr_with("page.numbered", &[("number", &(n + 1))]).into() }
         if !p["deck"].is_boolean() { p["deck"] = true.into() }
         for row in ROWS {
             for c in list(p, row).iter_mut() {
@@ -237,10 +238,10 @@ pub fn allowed(layout: &Value, id: &str, row: &str) -> bool {
 /// Pose une carte (ou la déplace). `from` : (rangée, numéro) si elle est déjà sur la page. Renvoie sa place, ou pourquoi c'est refusé.
 pub fn put(layout: &mut Value, page: usize, id: &str, from: Option<(&str, usize)>, row: &str, mut at: usize) -> Result<(String, usize), &'static str> {
     if !allowed(layout, id, row) {
-        return Err(if row == "stats" { "Cette rangée est réservée aux mesures" } else if id == "games" { "Les jeux sont trop hauts pour la rangée du haut" } else { "Les mesures vont dans la rangée du milieu" });
+        return Err(if row == "stats" { tr("studio.layout.gauges_only") } else if id == "games" { tr("studio.layout.games_too_tall") } else { tr("studio.layout.gauges_in_middle") });
     }
     let p = &mut layout["pages"][page];
-    if from.is_none() && ROWS.iter().any(|r| p[*r].as_array().is_some_and(|l| l.iter().any(|c| c["id"] == id))) { return Err("Cette carte est déjà sur la page") }
+    if from.is_none() && ROWS.iter().any(|r| p[*r].as_array().is_some_and(|l| l.iter().any(|c| c["id"] == id))) { return Err(tr("studio.layout.already_on_page")) }
     let before = p.clone();
     let c = match from {
         Some((r, i)) => { if r == row && i < at { at -= 1 } list(p, r).remove(i) }
@@ -254,7 +255,7 @@ pub fn put(layout: &mut Value, page: usize, id: &str, from: Option<(&str, usize)
         if !fits(row, l) {
             for c in l.iter_mut() { if s(c, "id") != "media" && s(c, "id") != "games" && row != "stats" { c["size"] = 1.into() } }     // puis serrer les voisines
         }
-        if !fits(row, l) { *p = before; return Err("Pas assez de place : retire une carte de cette rangée") }
+        if !fits(row, l) { *p = before; return Err(tr("studio.layout.row_full")) }
     }
     Ok((row.into(), at))
 }
@@ -265,8 +266,8 @@ pub fn put(layout: &mut Value, page: usize, id: &str, from: Option<(&str, usize)
 #[derive(Clone, PartialEq, Debug)]
 pub enum Action { App(String), Open(String), Page(String), Media(String), Volume(String, String), Mic, Capture, Captures, Lock, Keys(String), Sound(String), Discord(String), Shell(String) }
 
-pub const ACTIONS: &[(&str, bool)] = &[("Ouvrir une app", false), ("Ouvrir un site, un fichier ou un dossier", false), ("Changer de page sur l'iPad", false), ("Musique", false), ("Volume", false), ("Couper / remettre le micro", false),
-    ("Capture d'écran", false), ("Ouvrir mes captures", false), ("Verrouiller le PC", false), ("Raccourci clavier", true), ("Bruitage", false), ("Discord", false), ("Commande", false)];
+pub const ACTIONS: &[(&str, bool)] = &[("action.open_app", false), ("action.open_link", false), ("action.change_page", false), ("action.music", false), ("action.volume", false), ("action.mic", false),
+    ("action.screenshot", false), ("action.open_screenshots", false), ("action.lock", false), ("action.keys", true), ("action.sound", false), ("Discord", false), ("action.command", false)];
 
 impl Action {
     pub fn parse(cmd: &str) -> Action {
@@ -305,9 +306,12 @@ pub fn steps(cmd: &Value) -> Vec<Action> {
 pub fn command(steps: &[Action]) -> Value { if let [one] = steps { one.text().into() } else { steps.iter().map(|a| Value::from(a.text())).collect() } }
 
 /// Boutons prêts à ajouter : (nom, pictogramme, commande).
-pub const IDEAS: &[(&str, &str, &str)] = &[("YouTube", "play", "@open https://www.youtube.com"), ("Twitch", "video", "@open https://www.twitch.tv"), ("Netflix", "tv", "@open https://www.netflix.com"), ("Musique", "music", "@open https://music.youtube.com"),
-    ("Capture", "camera", "@capture"), ("Mes captures", "folder", "@captures"), ("Micro", "mic", "@mic"), ("Verrouiller", "lock", "@lock"), ("Page suivante", "next", "@page next"), ("Muet", "bell", "@volume mute"),
+pub const IDEAS: &[(&str, &str, &str)] = &[("YouTube", "play", "@open https://www.youtube.com"), ("Twitch", "video", "@open https://www.twitch.tv"), ("Netflix", "tv", "@open https://www.netflix.com"), ("button.music", "music", "@open https://music.youtube.com"),
+    ("button.screenshot", "camera", "@capture"), ("button.my_screenshots", "folder", "@captures"), ("button.mic", "mic", "@mic"), ("button.lock", "lock", "@lock"), ("button.next_page", "next", "@page next"), ("button.mute", "bell", "@volume mute"),
     ("ChatGPT", "chat", "@open https://chatgpt.com"), ("Claude", "robot", "@open https://claude.ai"), ("GitHub", "code", "@open https://github.com")];
+/// Noms de départ des boutons et des pages : ils suivent la langue tant que l'utilisateur ne les change pas.
+pub const STARTERS: &[&str] = &["button.files", "button.calculator", "button.notepad", "button.music", "button.screenshot", "button.my_screenshots", "button.mic", "button.lock", "button.next_page", "button.mute", "button.new",
+    "template.game.name", "template.work.name", "template.student.name", "template.performance.name", "template.stream.name", "template.voice.name", "template.living_room.name", "template.empty.name"];
 
 // ---- Couleurs ----
 
@@ -323,16 +327,16 @@ fn light(c: Rgb) -> f32 { (0.299 * c[0] as f32 + 0.587 * c[1] as f32 + 0.114 * c
 pub struct Preset { pub name: &'static str, pub bg: &'static str, pub card: &'static str, pub text: &'static str, pub accent: &'static str, pub fx: &'static str }
 const fn preset(name: &'static str, bg: &'static str, card: &'static str, text: &'static str, accent: &'static str, fx: &'static str) -> Preset { Preset { name, bg, card, text, accent, fx } }
 pub const PRESETS: &[Preset] = &[
-    preset("Nuit", "#06080c", "#0e1219", "#eef2f7", "#35d6bf", ""),
-    preset("Néon", "#07040f", "#140c26", "#f3edff", "#b14bff", "rain"),
-    preset("Tokyo", "#050a18", "#0b1530", "#e8f0ff", "#ff2e97", "rain"),
-    preset("Cyber", "#04090b", "#08181d", "#e2fbff", "#00e5ff", ""),
-    preset("Braise", "#0d0604", "#1d0f0a", "#fff0e6", "#ff7a2f", "embers"),
-    preset("Noël", "#0a0d14", "#1a1418", "#fff6f0", "#ff4d5e", "snow"),
-    preset("Forêt", "#050b08", "#0d1a14", "#eaf7ef", "#4fd18b", ""),
-    preset("Sakura", "#120810", "#241422", "#ffeef7", "#ff8ac4", "stars"),
-    preset("Or noir", "#000000", "#0d0c09", "#f7f1e1", "#e8b949", ""),
-    preset("Jour", "#dfe5ee", "#ffffff", "#16202e", "#2f7df6", ""),
+    preset("preset.night", "#06080c", "#0e1219", "#eef2f7", "#35d6bf", ""),
+    preset("preset.neon", "#07040f", "#140c26", "#f3edff", "#b14bff", "rain"),
+    preset("preset.tokyo", "#050a18", "#0b1530", "#e8f0ff", "#ff2e97", "rain"),
+    preset("preset.cyber", "#04090b", "#08181d", "#e2fbff", "#00e5ff", ""),
+    preset("preset.ember", "#0d0604", "#1d0f0a", "#fff0e6", "#ff7a2f", "embers"),
+    preset("preset.christmas", "#0a0d14", "#1a1418", "#fff6f0", "#ff4d5e", "snow"),
+    preset("preset.forest", "#050b08", "#0d1a14", "#eaf7ef", "#4fd18b", ""),
+    preset("preset.sakura", "#120810", "#241422", "#ffeef7", "#ff8ac4", "stars"),
+    preset("preset.black_gold", "#000000", "#0d0c09", "#f7f1e1", "#e8b949", ""),
+    preset("preset.day", "#dfe5ee", "#ffffff", "#16202e", "#2f7df6", ""),
 ];
 
 /// Variables de style envoyées à l'iPad, calculées à partir de quelques choix simples.

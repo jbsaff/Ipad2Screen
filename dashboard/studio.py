@@ -4,6 +4,8 @@ import base64, json, os, subprocess, sys, time, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import lang
+from lang import tr
 WIN = os.name == "nt"
 LAUNCHER = next((p for p in (os.path.join(ROOT, "ipad_screen.py"), os.path.join(ROOT, "windows", "ipad_screen.py")) if os.path.exists(p)), "")
 
@@ -57,8 +59,8 @@ def discord(cid):
     """Relie l'application Discord de l'utilisateur (Linux ; sous Windows : ipad_screen.py --discord). Le secret arrive par l'entrée standard."""
     import discord_rpc, linux, providers
     value, cid = sys.stdin.buffer.read().decode("utf-8").strip(), cid.strip()
-    if not (cid.isdigit() and 15 < len(cid) < 25): return say({"error": "Ce n'est pas un Client ID : c'est une longue suite de chiffres."})
-    if not value: return say({"error": "Il manque le Client Secret."})
+    if not (cid.isdigit() and 15 < len(cid) < 25): return say({"error": tr("discord.not_a_client_id")})
+    if not value: return say({"error": tr("discord.secret_missing")})
     problem = discord_rpc.check(cid, value)
     if problem: return say({"error": problem})
     linux.set_password(_service(), "discord_client_secret", value); linux.delete_password(_service(), "discord_refresh_token")      # autorisation d'une ancienne application
@@ -70,7 +72,7 @@ def discord(cid):
 
 def geocode(text):
     import cards
-    d = json.loads(cards._get("https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name=" + urllib.parse.quote(text)))
+    d = json.loads(cards._get("https://geocoding-api.open-meteo.com/v1/search?count=6&language=%s&name=%s" % (lang.code(), urllib.parse.quote(text))))
     say([{"name": ", ".join(x for x in (r["name"], r.get("admin1"), r.get("country")) if x), "latitude": round(r["latitude"], 3), "longitude": round(r["longitude"], 3)} for r in d.get("results", [])])
 
 
@@ -129,7 +131,7 @@ def autostart(what):
 
 
 def claude(what):
-    import claude_usage
+    import claude_usage, providers      # providers choisit la langue
     note = claude_usage.install(sys.executable.replace("pythonw", "python"), what == "on") if what in ("on", "off") else ""
     say({"on": claude_usage.installed(), "note": note})
 

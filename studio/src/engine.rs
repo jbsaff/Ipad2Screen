@@ -1,6 +1,7 @@
 //! Liaison avec le dashboard qui tourne, et avec l'assistant Python (`dashboard/studio.py`).
 //! Le Studio se branche comme un deuxième iPad : il reçoit les mêmes données, et peut toucher les mêmes boutons.
 
+use crate::lang::tr;
 use serde_json::{Value, json};
 use std::{collections::HashMap, fs, io::{BufRead, BufReader, Write}, net::{Ipv4Addr, TcpStream}, path::{Path, PathBuf}, process::{Command, Stdio}, sync::{Arc, Mutex, mpsc}, thread, time::Duration};
 
@@ -76,17 +77,18 @@ impl Engine {
     /// `input` : donné par l'entrée standard, pour qu'un mot de passe n'apparaisse jamais dans la liste des programmes.
     pub fn ask(&self, job: &str, args: &[&str], input: Option<String>) {
         let (mut c, job, tx, wake) = (self.python(), job.to_string(), self.answers.0.clone(), self.wake.clone());
+        let (missing, silent) = (tr("studio.python_missing"), tr("studio.helper_silent"));          // la langue appartient à ce fil
         c.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         thread::spawn(move || {
             let one = |v: Value| { let _ = tx.send((job.clone(), v)); wake() };
-            let mut child = match c.spawn() { Ok(c) => c, Err(e) => return one(json!({"error": format!("Python introuvable : {e}")})) };
+            let mut child = match c.spawn() { Ok(c) => c, Err(e) => return one(json!({"error": missing.replace("{error}", &e.to_string())})) };
             if let Some(mut i) = child.stdin.take() { let _ = i.write_all(input.unwrap_or_default().as_bytes()); }
             let mut said = false;
             if let Some(o) = child.stdout.take() {
                 for line in BufReader::new(o).lines().map_while(Result::ok) { if let Ok(v) = serde_json::from_str(&line) { said = true; one(v) } }
             }
             let _ = child.wait();
-            if !said { one(json!({"error": "L'assistant du dashboard n'a pas répondu"})) }
+            if !said { one(json!({"error": silent})) }
         });
     }
 

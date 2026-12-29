@@ -2,6 +2,7 @@
 config.json : "cube_hub" = dossier de Cube Hub (images et module `cubehub`), ou null."""
 import base64, io, json, os, sys, time
 import providers
+from lang import tr
 
 ROOT = os.path.expanduser(providers.CFG.get("cube_hub") or "")
 if ROOT:
@@ -48,7 +49,7 @@ def state():
             if n.endswith(".json"): files.append(json.loads((d / n).read_text(encoding="utf-8")))
         except (OSError, ValueError): pass          # fichier en cours d'écriture : prochain passage
     f, rest = pick(files, now)
-    if not f: return {"status": "asleep", "name": "Cube Hub", "label": "aucune session", "sub": "", "others": [], "open": bool(action())}
+    if not f: return {"status": "asleep", "name": "Cube Hub", "label": tr("claude.no_session"), "sub": "", "others": [], "open": bool(action())}
     s, t = S.Session.from_snapshot(S.Snapshot(f)), _tokens(f.get("transcriptPath"))
     others = [S.Session.from_snapshot(S.Snapshot(o)) for o in rest]
     return {"status": s.status, "name": s.project_name, "label": C.LONG_LABEL[s.status],

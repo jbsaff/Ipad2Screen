@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import providers
+import build_embedded, providers
 HOST, PORT = "127.0.0.1", 8080       # local seulement : aucune authentification
 FILES = {"/index.html": "text/html", "/style.css": "text/css", "/app.js": "application/javascript"}
 
@@ -120,7 +120,7 @@ class H(BaseHTTPRequestHandler):
     def _file(self, path):
         if path not in FILES: self.send_error(404); return
         ct = FILES[path]
-        with open(os.path.join(HERE, path[1:]), "rb") as f: b = f.read()
+        b = (build_embedded.page() if path == "/index.html" else build_embedded.read(path[1:])).encode()
         self.send_response(200); self.send_header("Content-Type", ct + "; charset=utf-8")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):

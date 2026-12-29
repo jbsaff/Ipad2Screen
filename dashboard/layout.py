@@ -2,6 +2,7 @@
 Tout ce qui est inconnu ou impossible sur ce système est ignoré : un fichier abîmé ne doit jamais casser l'iPad."""
 import base64, io, os, re
 import providers
+from lang import tr
 
 ROWS = ("top", "stats", "bottom")
 # carte fournie -> données à demander
@@ -20,9 +21,9 @@ IDENT = re.compile(r"[a-z0-9-]{1,40}")
 def default(cfg, win):
     """Sans layout.json : le dashboard d'origine (jeu ou travail)."""
     if win and cfg.get("mode") == "gaming":
-        page = {"id": "jeu", "name": "Jeu", "stats": ["cpu", "ram", "temp", "gpu", "net"], "bottom": [{"id": "games", "size": 2}, {"id": "discord", "size": 1}, {"id": "claude", "size": 1}]}
+        page = {"id": "jeu", "name": tr("template.game.name"), "stats": ["cpu", "ram", "temp", "gpu", "net"], "bottom": [{"id": "games", "size": 2}, {"id": "discord", "size": 1}, {"id": "claude", "size": 1}]}
     else:
-        page = {"id": "travail", "name": "Travail", "stats": ["cpu", "ram", "temp", "disk", "net"], "bottom": [{"id": i, "size": 2} for i in ("trams", "notion", "mail", "claude")]}
+        page = {"id": "travail", "name": tr("template.work.name"), "stats": ["cpu", "ram", "temp", "disk", "net"], "bottom": [{"id": i, "size": 2} for i in ("trams", "notion", "mail", "claude")]}
     return {"pages": [{**page, "top": [{"id": "clock"}, {"id": "media", "size": 2}]}], "cards": []}
 
 
@@ -43,7 +44,7 @@ def clean(raw, cfg, win):
         if IDENT.fullmatch(i) and i not in BUILTIN and i not in STATS and c.get("type") in TYPES and (win or c["type"] not in WINDOWS_ONLY): cards[i] = {**c, "id": i}
     pages = []
     for n, p in enumerate(_dicts(raw["pages"])[:9]):
-        seen, page = set(), {"id": str(p.get("id") or n), "name": str(p.get("name") or "Page %d" % (n + 1)), "auto": "game" if p.get("auto") == "game" else "", "deck": p.get("deck") is not False}
+        seen, page = set(), {"id": str(p.get("id") or n), "name": str(p.get("name") or tr("page.numbered", number=n + 1)), "auto": "game" if p.get("auto") == "game" else "", "deck": p.get("deck") is not False}
         for row in ROWS:
             page[row] = []
             for c in p.get(row) if isinstance(p.get(row), list) else []:

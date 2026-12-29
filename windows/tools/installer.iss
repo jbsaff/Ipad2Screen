@@ -34,6 +34,7 @@ Name: "claude"; Description: "Afficher l'utilisation de Claude Code (ajoute une 
 ; Fichiers de la version précédente. Les réglages sont ailleurs, dans %APPDATA%\ipad-screen.
 Type: filesandordirs; Name: "{app}\dashboard"
 Type: filesandordirs; Name: "{app}\app"
+Type: filesandordirs; Name: "{app}\lang"
 Type: filesandordirs; Name: "{app}\runtime"
 ; Raccourcis de l'ancien nom, jusqu'à la 1.2
 Type: files; Name: "{group}\iPad Screen*.lnk"

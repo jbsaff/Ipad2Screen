@@ -1,6 +1,7 @@
 """Cartes créées par l'utilisateur dans le Studio : note, agenda, flux RSS, prévisions, commande, photos, programmes, volumes."""
 import base64, datetime, glob, io, json, os, re, subprocess, time, urllib.request, zlib
-import providers
+import lang, providers
+from lang import tr
 
 WIN = providers.WIN
 CHECKS = os.path.join(providers.DATA, "notes.json")       # cases cochées sur l'iPad, à part : le Studio ne les écrase jamais
@@ -49,9 +50,9 @@ def weather(c):
          "&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max&timezone=auto&forecast_days=6" % (
              c.get("latitude") or providers.CFG["latitude"], c.get("longitude") or providers.CFG["longitude"]))
     d = json.loads(_get(u)); n, y = d["current"], d["daily"]
-    names = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+    names = lang.texts()["date.days_short"]
     return {"temp": round(n["temperature_2m"]), "code": n["weather_code"], "day": n["is_day"] == 1, "hum": n["relative_humidity_2m"], "wind": round(n["wind_speed_10m"]),
-            "days": [{"d": "auj." if i == 0 else names[datetime.date.fromisoformat(t).weekday()], "code": y["weather_code"][i], "min": round(y["temperature_2m_min"][i]),
+            "days": [{"d": tr("weather.today") if i == 0 else names[datetime.date.fromisoformat(t).weekday()], "code": y["weather_code"][i], "min": round(y["temperature_2m_min"][i]),
                       "max": round(y["temperature_2m_max"][i]), "rain": y["precipitation_probability_max"][i]} for i, t in enumerate(y["time"])]}
 
 
@@ -135,19 +136,19 @@ def events(text, now, days=7):
         except ValueError: dates = [start]
         for d in dates:
             if d in e["ex"] or ("RECURRENCE-ID" not in e and (e.get("UID"), d) in moved): continue
-            if d + length > now and d < end: out.append((d, d + length, whole, e.get("SUMMARY") or "(sans titre)", e.get("LOCATION") or ""))
+            if d + length > now and d < end: out.append((d, d + length, whole, e.get("SUMMARY") or tr("agenda.untitled"), e.get("LOCATION") or ""))
     return sorted(out)
 
 
 def agenda(c):
     now, out = datetime.datetime.now(), []
     try: urls = providers.secret("ics-" + c["id"]).split()
-    except RuntimeError: return {"todo": "Colle le lien de ton agenda"}        # une adresse d'agenda privé vaut un mot de passe : coffre-fort
+    except RuntimeError: return {"todo": tr("agenda.paste_link")}        # une adresse d'agenda privé vaut un mot de passe : coffre-fort
     for u in urls[:5]: out += events(_get(u).decode("utf-8", "replace"), now, int(c.get("days") or 7))
-    names = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+    names = lang.texts()["date.days"]
     def day(d):
         n = (d.date() - now.date()).days
-        return "aujourd'hui" if n < 1 else "demain" if n == 1 else "%s %d" % (names[d.weekday()], d.day)
+        return tr("agenda.today") if n < 1 else tr("agenda.tomorrow") if n == 1 else tr("agenda.weekday_and_day", weekday=names[d.weekday()], day=d.day)
     return {"events": [{"day": day(a), "from": "" if whole else a.strftime("%H:%M"), "to": "" if whole else b.strftime("%H:%M"), "now": a <= now and not whole, "t": t, "place": p}
                        for a, b, whole, t, p in sorted(out)[:20]]}
 
@@ -161,7 +162,7 @@ def _run(cmd):
     return ""
 
 
-def command(c): return {"todo": "Écris ta commande"} if not c.get("cmd") else {"text": "\n".join(_run(str(c.get("cmd") or "")).splitlines()[:14])[:1500]}
+def command(c): return {"todo": tr("command.write_yours")} if not c.get("cmd") else {"text": "\n".join(_run(str(c.get("cmd") or "")).splitlines()[:14])[:1500]}
 
 
 def gauge(c):
@@ -171,7 +172,7 @@ def gauge(c):
 
 # ---- Photos ----
 def photo(c):
-    if not c.get("path"): return {"todo": "Choisis une image ou un dossier"}
+    if not c.get("path"): return {"todo": tr("photo.choose")}
     path = os.path.expandvars(os.path.expanduser(str(c.get("path") or "")))
     files = [path] if os.path.isfile(path) else sorted(f for f in glob.glob(os.path.join(glob.escape(path), "*")) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))) if path else []
     if not files: raise OSError("aucune image")

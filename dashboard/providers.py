@@ -2,6 +2,8 @@
 """Sources de données du dashboard. Stdlib seule, lecture seule partout.
 Réglages : config.json (sinon config.example.json). Secrets : trousseau (secret-tool), lus au moment de la requête."""
 import json, os, time, base64, subprocess, urllib.request, urllib.parse, imaplib, email, datetime, re
+import lang
+from lang import tr
 
 
 WIN = os.name == "nt"
@@ -22,6 +24,7 @@ def load(name, default=None):
 
 
 CFG = load("config")
+lang.use(CFG.get("lang"))
 OFF = {"off": True}        # carte non configurée
 _cache = {}
 def cached(key, ttl, fn, retry=30, stale=None):
@@ -157,7 +160,7 @@ def _gmail_subjects(tok, label_name, n=6):
         md = _get(api + "/messages/%s?format=metadata&metadataHeaders=Subject" % m["id"],
                   {"Authorization": "Bearer " + tok})
         hs = md.get("payload", {}).get("headers", [])
-        out.append(next((h["value"] for h in hs if h["name"].lower() == "subject"), "(sans objet)"))
+        out.append(next((h["value"] for h in hs if h["name"].lower() == "subject"), tr("mail.no_subject")))
     return out
 
 def _imap_subjects(s, folder, n=6):
@@ -172,7 +175,7 @@ def _imap_subjects(s, folder, n=6):
     for i in reversed(data[0].split()[-n:]):
         typ, d = s.fetch(i, "(BODY[HEADER.FIELDS (SUBJECT)])")
         if typ == "OK" and d and d[0]:
-            raw = email.message_from_bytes(d[0][1])["Subject"] or "(sans objet)"
+            raw = email.message_from_bytes(d[0][1])["Subject"] or tr("mail.no_subject")
             try:
                 raw = str(email.header.make_header(email.header.decode_header(raw)))
             except Exception:

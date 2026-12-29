@@ -1,9 +1,7 @@
 /* ES5 strict (Safari 9). Chaque clé reçue du PC n'actualise que sa carte. */
 (function () {
   "use strict";
-  var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-  var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
-    "septembre", "octobre", "novembre", "décembre"];
+  var TEXTS = window.__TEXTS, DAYS = TEXTS["date.days"], MONTHS = TEXTS["date.months"];      // ceux de lang/ que cette page demande, dans la langue choisie sur le PC
   var ICON = {
     music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
     moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
@@ -71,6 +69,8 @@
   function $(id) { return document.getElementById(id); }
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function tr(key, v) { return (TEXTS[key] || key).replace(/\{(\w+)\}/g, function (_, k) { return v[k]; }); }      // tr("countdown.days_left", { days: 3 })
+  function trHtml(key, v) { return esc(tr(key, v)).replace(/\n/g, "<br>"); }
   function txt(id, v) { var e = $(id); v = String(v); if (e.textContent !== v) { e.textContent = v; } }      // réécrire le même texte force Safari à redessiner
   function wid(id, p) { $(id).style.width = Math.max(0, Math.min(100, p)) + "%"; }
   function ring(id, p) { $(id).setAttribute("stroke-dasharray", (138.2 * Math.max(0, Math.min(100, p)) / 100).toFixed(1) + " 200"); }
@@ -81,8 +81,11 @@
     "mail-list": '<path d="M3 6h18v13H3zM3 7l9 7 9-7"/>'
   };
   function empty(id, s) { $(id).innerHTML = '<div class="empty"><svg viewBox="0 0 24 24"><g class="st">' + VOID[id] + "</g></svg>" + s + "</div>"; }
+  function numeric(s) { var p = /^(\d\d)\/(\d\d)/.exec(s); return p ? tr("date.numeric", { day: p[1], month: p[2] }) : s; }      // "23/12…" du PC ; une heure reste telle quelle
   function mmss(s) { return Math.floor(s / 60) + ":" + pad(Math.floor(s % 60)); }
-  function rate(k) { return k < 1000 ? k + " Ko" : (k / 1024).toFixed(1).replace(".", ",") + " Mo"; }
+  function rate(k) { return k < 1000 ? tr("unit.kilobytes", { value: k }) : tr("unit.megabytes", { value: decimal(k / 1024) }); }
+  function decimal(v) { return v.toFixed(1).replace(".", tr("number.decimal_mark")); }
+  function percent(v) { return tr("unit.percent", { value: v }); }
 
   function tick() {
     var d = new Date(), h = d.getHours(), age = (d - (lastData || born)) / 1000;
@@ -92,10 +95,10 @@
     shown = lost && big ? d.getMinutes() : -1;
     if (lay && lay.clock.h12) { h = h % 12 || 12; }
     txt("t-h", pad(h)); txt("t-m", pad(d.getMinutes())); txt("t-s", pad(d.getSeconds()));
-    txt("date", DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()]);
+    txt("date", tr("date.full", { weekday: DAYS[(d.getDay() + 6) % 7], day: d.getDate(), month: MONTHS[d.getMonth()] }));
     txt("a-h", pad(h)); txt("a-m", pad(d.getMinutes())); txt("a-date", $("date").textContent); wid("a-s", d.getSeconds() * 100 / 59);
     var cls = (lost ? "lost" : lastData ? "live" : "") + (big ? " huge" : ""); if (document.body.className !== cls) { document.body.className = cls; }
-    txt("status", lost ? "PC déconnecté" : lastData ? "en direct" : "en attente du PC…");
+    txt("status", tr(lost ? "status.pc_disconnected" : lastData ? "status.live" : "status.waiting_for_pc"));
     $("dim").style.opacity = night(d) && d > sun ? lay.night.level / 100 : 0;
     timersTick(d);
     if (track && track.len) {
@@ -123,13 +126,13 @@
       curve("cpu", s.cpu); curve("gpu", s.gpu_pct || 0); curve("temp", s.temp_c || 0); curve("ram", s.ram_pct); curve("net", 100 * net[n - 1] / max);
       for (i in defs) { if (defs[i].type === "graph") { graph(defs[i], s); } }
     },
-    weather: function (w) { txt("w-temp", Math.round(w.temp) + "°"); txt("w-feels", "ressenti " + Math.round(w.feels) + "°"); },
+    weather: function (w) { txt("w-temp", Math.round(w.temp) + "°"); txt("w-feels", tr("weather.feels_like", { temperature: Math.round(w.feels) })); },
     now_playing: function (np) {
       track = np; trackAt = Date.now();
       mark($("media"), "idle", !np);
       txt("np-player", np ? np.player : "");
-      txt("np-title", np ? np.title || "Sans titre" : "Aucune lecture");
-      txt("np-artist", np ? np.artist : "Lance de la musique sur le PC");
+      txt("np-title", np ? np.title || tr("media.untitled") : tr("media.nothing_playing"));
+      txt("np-artist", np ? np.artist : tr("media.start_music"));
       $("np-icon").setAttribute("d", np && np.status === "Playing" ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5v14l11-7z");
       if (!np || !np.len) { wid("np-bar", 0); txt("np-pos", ""); txt("np-len", ""); }
       tick();
@@ -150,11 +153,11 @@
         for (j = 0; j < g[i].deps.length; j++) {
           d = g[i].deps[j];
           h += '<div class="it"><span class="badge ' + esc(d.line) + '">' + esc(d.line) + '</span><span class="t">' + esc(d.dir) +
-            "</span><b>" + (d.min < 1 ? "à quai" : d.min > 59 ? esc(d.at) : d.min + " min") + "</b></div>";
+            "</span><b>" + (d.min < 1 ? trHtml("trams.at_platform") : d.min > 59 ? esc(d.at) : d.min + " min") + "</b></div>";
         }
         h += "</div>";
       }
-      if (h) { $("tcl-list").innerHTML = h; } else { empty("tcl-list", "Aucun tram annoncé"); }
+      if (h) { $("tcl-list").innerHTML = h; } else { empty("tcl-list", trHtml("trams.none")); }
     },
     notion: function (n) {
       var t = n.tasks.slice(), h = "", i, done = 0;
@@ -164,25 +167,25 @@
         h += '<div class="it' + (t[i].done ? " done" : "") + '"><i class="chk"></i><span class="t">' + (t[i].subject ? "<small>" + esc(t[i].subject) + "</small>" : "") + esc(t[i].title) + "</span></div>";
       }
       txt("n-count", t.length ? done + "/" + t.length : "");
-      if (h) { $("task-list").innerHTML = h; } else { empty("task-list", "Rien de prévu"); }
+      if (h) { $("task-list").innerHTML = h; } else { empty("task-list", trHtml("notion.none")); }
       $("exam").style.display = n.exam ? "block" : "none";
-      if (n.exam) { txt("exam", "DS " + n.exam.title + " · " + (n.exam.days < 1 ? "aujourd'hui" : "J-" + n.exam.days)); }
+      if (n.exam) { txt("exam", tr(n.exam.days < 1 ? "notion.exam_today" : "notion.exam_in_days", n.exam)); }
     },
     mail: function (m) {
-      var u = m.urgent, off = m.errors.length ? "<br>" + esc(m.errors.join(" et ")) + " injoignable" : "", h = "", i;
+      var u = m.urgent, off = m.errors.length ? "<br>" + trHtml("mail.unreachable", { names: m.errors.join(tr("text.and")) }) : "", h = "", i;
       for (i = 0; i < u.length; i++) {
         h += '<div class="mail"><small class="' + (u[i].src === "Gmail" ? "g" : "") + '">' + esc(u[i].src) + "</small><div>" + esc(u[i].subject) + "</div></div>";
       }
       txt("m-count", u.length || "");
-      if (h) { $("mail-list").innerHTML = h; } else { empty("mail-list", (m.errors.length < 2 ? "Aucun mail urgent" : "") + off); }
+      if (h) { $("mail-list").innerHTML = h; } else { empty("mail-list", (m.errors.length < 2 ? trHtml("mail.none") : "") + off); }
     },
     quota: function (q) {
       ["session", "semaine"].forEach(function (k) {
         var v = q[k];      // absent, éteint ou en erreur : effacer, jamais laisser une ancienne valeur
-        txt("q-" + k, v ? v.used + " %" : "--"); wid("mq-" + k, v ? v.used : 0);
+        txt("q-" + k, v ? percent(v.used) : "--"); wid("mq-" + k, v ? v.used : 0);
         $("mq-" + k).parentNode.parentNode.className = "q" + (v && v.used >= 85 ? " hot" : "");
-        txt("qr-" + k, !v ? (q.off ? "non configuré" : q.wait ? "attend un message à Claude" : "indisponible")
-          : (v.reset ? "remise à zéro " + (k === "session" ? "à " + v.reset.split(" à ")[1] : "le " + v.reset.slice(0, 5)) : "remis à zéro") + (v.seen ? " · vu " + v.seen : ""));
+        txt("qr-" + k, !v ? tr(q.off ? "claude.not_set_up" : q.wait ? "claude.waiting_for_message" : "claude.unavailable")
+          : (!v.reset ? tr("claude.was_reset") : k === "session" ? tr("claude.resets_at", { time: v.reset.split(" à ")[1] }) : tr("claude.resets_on", { date: numeric(v.reset) })) + (v.seen ? " · " + tr("claude.last_seen", { when: numeric(v.seen) }) : ""));
       });
     },
     layout: function (l) {
@@ -225,16 +228,16 @@
     },
     mic: function (m) {
       var el = $("mic"), cut = !!(m && m.muted); if (!el) { return; }
-      mark(el, "cut", cut); el.querySelector("span").textContent = cut ? "Micro coupé" : "Micro";
+      mark(el, "cut", cut); el.querySelector("span").textContent = tr(cut ? "mic.muted" : "mic.on");
       el.querySelector("g").innerHTML = '<path d="' + MIC + (cut ? "M4 4l16 16" : "") + '"/>';
     },
-    ping: function (p) { txt("s-ping", p.ms == null ? "hors ligne" : p.ms + " ms"); txt("s-pingv", p.ms == null ? "--" : p.ms); ring("m-ping", p.ms == null ? 0 : p.ms / 2); heat("st-ping", p.ms == null || p.ms > 120); },
+    ping: function (p) { txt("s-ping", p.ms == null ? tr("network.offline") : p.ms + " ms"); txt("s-pingv", p.ms == null ? "--" : p.ms); ring("m-ping", p.ms == null ? 0 : p.ms / 2); heat("st-ping", p.ms == null || p.ms > 120); },
     sounds: function (v) {
       var h = "", i, b, n = 0;
       mark($("game"), "hassnd", true);
       for (i = 0; i < v.list.length && n < 40; i++) { b = v.list[i]; if (b.off || b.gone) { continue; } n++; h += '<div class="vx btn" role="button" data-cmd="' + esc(b.id) + '"><svg viewBox="0 0 24 24"><g class="st">' + (SND[b.icon] || ICON.music) + "</g></svg><span>" + esc(b.label) + "</span></div>"; }
       $("v-list").innerHTML = $("s-list").innerHTML = h;
-      i = { all: "En vocal : tout le salon entend.", linked: "Toi seul entends. En vocal sur Discord, tout le salon entendra.", me: "Toi seul entends. Pour tes amis : relie Discord dans Ipad2Screen Studio." }[v.to];
+      i = tr({ all: "sounds.heard_by_channel", linked: "sounds.heard_by_you_until_voice", me: "sounds.heard_by_you" }[v.to]);
       txt("v-note", i); txt("s-note", i);
     },
     games: function (list) {
@@ -243,7 +246,7 @@
         g = list[i];
         h += '<div class="g btn" role="button" aria-label="' + esc(g.label) + '" data-cmd="' + esc(g.id) + '">' + cover(g) + "<b>" + esc(g.label) + "</b><small>" + esc(g.when) + "</small></div>";
       }
-      $("g-list").innerHTML = h || '<div class="mut">Aucun jeu trouvé. Ajoute les tiens dans Ipad2Screen Studio.</div>';
+      $("g-list").innerHTML = h || '<div class="mut">' + trHtml("games.none") + "</div>";
     },
     playing: function (g) {
       var el = $("game");
@@ -258,21 +261,21 @@
     },
     discord: function (d) {
       var r = d.rpc || {}, ok = d.open && r.status === "ok", h = "", i, u;
-      txt("d-state", !d.open ? "" : (ok ? r.channel : d.voice) ? "en vocal" : "ouvert");
-      if (!d.open) { empty("d-body", 'Discord est fermé<br><div class="open btn" role="button" data-cmd="dopen">Ouvrir</div>'); }
-      else if (r.status === "auth") { empty("d-body", "Accepte la demande<br>dans Discord sur le PC"); }
-      else if (r.status === "refused") { empty("d-body", r.why === "redirect" ? "Ajoute http://localhost<br>dans OAuth2 > Redirects,<br>puis relance Ipad2Screen" : r.why === "owner" ? "L'application Discord doit<br>être à ton compte, pas à<br>une équipe (Relier Discord)" : "Accès refusé par Discord<br>voir le journal sur le PC"); }
+      txt("d-state", !d.open ? "" : tr((ok ? r.channel : d.voice) ? "discord.in_voice" : "discord.open"));
+      if (!d.open) { empty("d-body", trHtml("discord.closed") + '<br><div class="open btn" role="button" data-cmd="dopen">' + trHtml("discord.open_it") + "</div>"); }
+      else if (r.status === "auth") { empty("d-body", trHtml("discord.accept_request")); }
+      else if (r.status === "refused") { empty("d-body", trHtml(r.why === "redirect" ? "discord.redirect_missing" : r.why === "owner" ? "discord.owned_by_team" : "discord.refused")); }
       else if (ok && r.channel) {
         h = '<div class="chan">' + esc(r.channel) + "</div>";
         for (i = 0; i < r.users.length; i++) {
           u = r.users[i];
-          h += '<div class="line who' + (u.talk ? " talk" : "") + (u.mute || u.deaf ? " mut" : "") + '"><i></i><span>' + esc(u.name) + "</span>" + (u.deaf ? "<em>casque coupé</em>" : u.mute ? "<em>muet</em>" : "") + "</div>";
+          h += '<div class="line who' + (u.talk ? " talk" : "") + (u.mute || u.deaf ? " mut" : "") + '"><i></i><span>' + esc(u.name) + "</span>" + (u.deaf || u.mute ? "<em>" + trHtml(u.deaf ? "discord.user_deafened" : "discord.user_muted") + "</em>" : "") + "</div>";
         }
         $("d-body").innerHTML = h;
-      } else { empty("d-body", d.voice ? "Tu es en vocal" : "Pas en vocal"); }
+      } else { empty("d-body", trHtml(d.voice ? "discord.you_are_in_voice" : "discord.not_in_voice")); }
       h = "";
-      if (ok) { h += round("dmute", "Couper le micro", MIC, r.mute) + round("ddeaf", "Couper le casque", EAR, r.deaf); }
-      if (d.vol != null) { h += round("dvdown", "Baisser Discord", "M6 12h12") + (ok ? "" : "<span>" + d.vol + " %</span>") + round("dvup", "Monter Discord", "M12 6v12M6 12h12"); }
+      if (ok) { h += round("dmute", tr("discord.mute_mic"), MIC, r.mute) + round("ddeaf", tr("discord.deafen"), EAR, r.deaf); }
+      if (d.vol != null) { h += round("dvdown", tr("discord.volume_down"), "M6 12h12") + (ok ? "" : "<span>" + percent(d.vol) + "</span>") + round("dvup", tr("discord.volume_up"), "M12 6v12M6 12h12"); }
       $("d-ctl").innerHTML = d.open ? h : "";
     },
     ack: function (id) { clearTimeout(pending[id]); flash(id, "ok"); }
@@ -288,7 +291,7 @@
     4: '<path d="M8 12L5.5 8.5M10.5 10.5L7 6M13 9l-2.5-3.5M15 11l-1-4M8 12c-2 2-2 5 0 7s6 2 8 0 3-4 1-8M18 3v2M21 5l-1.5 1.5M14.5 2.5l.5 1.5"/>'
   };
   var MIC = "M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4zM6 11.5a6 6 0 0 0 12 0M12 17.5V21", EAR = "M5 14v-2a7 7 0 0 1 14 0v2M4 14h3v5H4zM17 14h3v5h-3z";
-  function round(id, label, d, cut) { return '<div class="btn round' + (cut ? " cut" : "") + '" role="button" aria-label="' + label + '" data-cmd="' + id + '"><svg viewBox="0 0 24 24"><path class="st" d="' + d + (cut ? "M4 4l16 16" : "") + '"/></svg></div>'; }
+  function round(id, label, d, cut) { return '<div class="btn round' + (cut ? " cut" : "") + '" role="button" aria-label="' + esc(label) + '" data-cmd="' + id + '"><svg viewBox="0 0 24 24"><path class="st" d="' + d + (cut ? "M4 4l16 16" : "") + '"/></svg></div>'; }
   function cover(g) {      // sans affiche : le fond du jeu avec le logo du lanceur par-dessus
     return '<div class="cover' + (g.cover && g.logo ? " on" : "") + (g.sk ? " sk" : "") + '"' + (g.cover ? ' style="background-image:url(' + g.cover + ')"' : "") + ">" + (g.logo ? '<i style="background-image:url(' + g.logo + ')"></i>' : "") + "</div>";
   }
@@ -309,7 +312,7 @@
 
   // ---- Mise en page : les cartes sont déplacées de la réserve aux rangées. Tailles en pixels, comme dans l'aperçu du Studio.
   var IDS = { games: "game", trams: "c-trams", notion: "c-notion", mail: "c-mail", sounds: "c-sounds" }, W = 996, H = 740, GAP = 12;
-  var STAT = { cpu: ["CPU", "%", "cyan"], ram: ["RAM", "%", "purple"], temp: ["TEMP", "°C", "amber"], gpu: ["GPU", "%", "green"], disk: ["DISQUE", "%", "pink"], battery: ["BATTERIE", "%", "green"], ping: ["PING", "ms", "teal"] };
+  var STAT = { cpu: [tr("card.cpu.title"), "%", "cyan"], ram: [tr("card.ram.title"), "%", "purple"], temp: [tr("card.temp.title"), "°C", "amber"], gpu: [tr("card.gpu.title"), "%", "green"], disk: [tr("card.disk.title"), "%", "pink"], battery: [tr("card.battery.title"), "%", "green"], ping: [tr("card.ping.title"), "ms", "teal"] };
   function card(row, id) { return $(row === "stats" && !defs[id] ? "st-" + id : defs[id] ? "k-" + id : IDS[id] || id); }
   function gauge(id, el, name, unit, color) {
     el.className = "card stat " + color;
@@ -381,9 +384,9 @@
   }
 
   // ---- Cartes créées dans le Studio
-  var KIND = { note: ["NOTE", "amber"], weather: ["MÉTÉO", "cyan"], agenda: ["AGENDA", "indigo"], rss: ["ACTUS", "pink"], countdown: ["COMPTE À REBOURS", "purple"], command: ["COMMANDE", "green"], photo: ["", "teal"],
-    procs: ["PROGRAMMES", "amber"], mixer: ["VOLUMES", "teal"], graph: ["COURBES", "cyan"], timer: ["MINUTEUR", "pink"], launcher: ["RACCOURCIS", "teal"], gauge: ["MESURE", "purple"] };
-  var CURVE = { cpu: ["CPU", "--cyan", "%"], gpu: ["GPU", "--green", "%"], temp: ["TEMP", "--amber", "°"], ram: ["RAM", "--purple", "%"], net: ["RÉSEAU", "--teal", ""] };
+  var KIND = { note: [tr("card.note.title"), "amber"], weather: [tr("card.weather.title"), "cyan"], agenda: [tr("card.agenda.title"), "indigo"], rss: [tr("card.rss.title"), "pink"], countdown: [tr("card.countdown.title"), "purple"], command: [tr("card.command.title"), "green"], photo: ["", "teal"],
+    procs: [tr("card.procs.title"), "amber"], mixer: [tr("card.mixer.title"), "teal"], graph: [tr("card.graph.title"), "cyan"], timer: [tr("card.timer.title"), "pink"], launcher: [tr("card.launcher.title"), "teal"], gauge: [tr("card.gauge.title"), "purple"] };
+  var CURVE = { cpu: [tr("card.cpu.title"), "--cyan", "%"], gpu: [tr("card.gpu.title"), "--green", "%"], temp: [tr("card.temp.title"), "--amber", "°"], ram: [tr("card.ram.title"), "--purple", "%"], net: [tr("card.net.title"), "--teal", ""] };
   function make(cards) {
     var old = defs, i, c, el, k; defs = {};
     for (i = 0; i < cards.length; i++) {
@@ -405,8 +408,8 @@
     var c = defs[id], d = extra[id], b = c && $("b-" + id); if (!c || d === undefined) { return; }
     if (c.type === "gauge") { d = d && d.v != null ? d.v : null; txt("s-" + id, d == null ? "--" : Math.abs(d) < 10 ? Math.round(d * 10) / 10 : Math.round(d)); ring("m-" + id, d == null ? 0 : 100 * d / (c.max || 100)); return; }
     if (!FILL[c.type]) { return; }
-    if (d && d.todo) { b.innerHTML = '<div class="empty">' + esc(d.todo) + '<br>dans Ipad2Screen Studio</div>'; return; }
-    if (!d || d.error) { b.innerHTML = '<div class="empty">Indisponible<br>nouvel essai bientôt</div>'; return; }
+    if (d && d.todo) { b.innerHTML = '<div class="empty">' + trHtml("card.to_do_in_studio", { what: d.todo }) + "</div>"; return; }
+    if (!d || d.error) { b.innerHTML = '<div class="empty">' + trHtml("card.unavailable") + "</div>"; return; }
     FILL[c.type](c, d, b);
   }
   function none(s) { return '<div class="empty">' + s + "</div>"; }
@@ -421,28 +424,28 @@
         h += l.k === "todo" ? '<div class="it btn' + (l.done ? " done" : "") + '" role="button" data-cmd="k-' + esc(c.id) + "-" + l.n + '"><i class="chk"></i><span class="t">' + esc(l.t) + "</span></div>"
           : l.t ? '<div class="' + ({ head: "head", dot: "dot1" }[l.k] || "") + '">' + (l.k === "dot" ? "• " : "") + esc(l.t) + "</div>" : '<div class="gap"></div>';
       });
-      b.innerHTML = h || none("Note vide"); b.scrollTop = top;
+      b.innerHTML = h || none(trHtml("note.empty")); b.scrollTop = top;
     },
     weather: function (c, d, b) {
-      var h = '<div class="line now">' + sky(d.code, d.day) + "<b>" + d.temp + "°</b><span>hum. " + d.hum + " %<br>vent " + d.wind + " km/h</span></div>";
-      d.days.forEach(function (x) { h += '<div class="line day"><span>' + esc(x.d) + "</span>" + sky(x.code) + "<em>" + (x.rain ? x.rain + " %" : "") + '</em><b class="end">' + x.max + "°</b><i>" + x.min + "°</i></div>"; });
+      var h = '<div class="line now">' + sky(d.code, d.day) + "<b>" + d.temp + "°</b><span>" + trHtml("weather.humidity_and_wind", { humidity: d.hum, wind: d.wind }) + "</span></div>";
+      d.days.forEach(function (x) { h += '<div class="line day"><span>' + esc(x.d) + "</span>" + sky(x.code) + "<em>" + (x.rain ? percent(x.rain) : "") + '</em><b class="end">' + x.max + "°</b><i>" + x.min + "°</i></div>"; });
       b.innerHTML = h;
     },
     agenda: function (c, d, b) {
       var h = "", day = ""; d.events.forEach(function (e) {
         if (e.day !== day) { day = e.day; h += '<div class="when">' + esc(day) + "</div>"; }
-        h += '<div class="ev' + (e.now ? " nowon" : "") + '">' + esc(e.t) + "<small>" + (e.from ? esc(e.from) + " – " + esc(e.to) : "toute la journée") + (e.place ? " · " + esc(e.place) : "") + "</small></div>";
+        h += '<div class="ev' + (e.now ? " nowon" : "") + '">' + esc(e.t) + "<small>" + (e.from ? esc(e.from) + " – " + esc(e.to) : trHtml("agenda.all_day")) + (e.place ? " · " + esc(e.place) : "") + "</small></div>";
       });
-      b.innerHTML = h || none("Rien de prévu");
+      b.innerHTML = h || none(trHtml("agenda.none"));
     },
-    rss: function (c, d, b) { b.innerHTML = d.items.map(function (t) { return '<div class="news">' + esc(t) + "</div>"; }).join("") || none("Aucun titre"); },
+    rss: function (c, d, b) { b.innerHTML = d.items.map(function (t) { return '<div class="news">' + esc(t) + "</div>"; }).join("") || none(trHtml("rss.none")); },
     command: function (c, d, b) { b.innerHTML = '<div class="out' + (c.big ? " big" : "") + '">' + esc(d.text) + "</div>"; },
     photo: function (c, d, b) { b.innerHTML = '<div class="pic" style="background-image:url(' + d.uri + ')"></div>'; },
-    procs: function (c, d, b) { b.innerHTML = d.list.map(function (p) { return '<div class="line pr"><span>' + esc(p.n) + "</span><b>" + p.cpu + " %</b><em>" + (p.mb < 1000 ? p.mb + " Mo" : (p.mb / 1024).toFixed(1).replace(".", ",") + " Go") + "</em></div>"; }).join(""); },
+    procs: function (c, d, b) { b.innerHTML = d.list.map(function (p) { return '<div class="line pr"><span>' + esc(p.n) + "</span><b>" + percent(p.cpu) + "</b><em>" + (p.mb < 1000 ? tr("unit.megabytes", { value: p.mb }) : tr("unit.gigabytes", { value: decimal(p.mb / 1024) })) + "</em></div>"; }).join(""); },
     mixer: function (c, d, b) {
       var top = b.scrollTop; b.innerHTML = d.apps.map(function (a) {
-        return '<div class="line mx' + (a.mute ? " muted" : "") + '"><span class="btn" role="button" data-cmd="' + a.id + '-mute">' + esc(a.n) + "</span><b>" + (a.mute ? "muet" : a.vol) + "</b>" + round(a.id + "-down", "Baisser", "M6 12h12") + round(a.id + "-up", "Monter", "M12 6v12M6 12h12") + "</div>";
-      }).join("") || none("Aucune app ne fait de son"); b.scrollTop = top;
+        return '<div class="line mx' + (a.mute ? " muted" : "") + '"><span class="btn" role="button" data-cmd="' + a.id + '-mute">' + esc(a.n) + "</span><b>" + (a.mute ? trHtml("mixer.muted") : a.vol) + "</b>" + round(a.id + "-down", tr("mixer.volume_down"), "M6 12h12") + round(a.id + "-up", tr("mixer.volume_up"), "M12 6v12M6 12h12") + "</div>";
+      }).join("") || none(trHtml("mixer.none")); b.scrollTop = top;
     }
   };
   var START = {      // cartes qui vivent sur l'iPad
@@ -453,18 +456,18 @@
     },
     countdown: function (c, b) {
       var today = new Date(), out = [], h = ""; today.setHours(0, 0, 0, 0);
-      (c.events || []).forEach(function (e) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(e.date); if (m) { out.push({ n: Math.round((new Date(+m[1], m[2] - 1, +m[3]) - today) / 864e5), t: e.label, d: +m[3] + " " + MONTHS[m[2] - 1] }); } });
+      (c.events || []).forEach(function (e) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(e.date); if (m) { out.push({ n: Math.round((new Date(+m[1], m[2] - 1, +m[3]) - today) / 864e5), t: e.label, d: tr("date.day_and_month", { day: +m[3], month: MONTHS[m[2] - 1] }) }); } });
       out = out.filter(function (e) { return e.n >= 0; }).sort(function (x, y) { return x.n - y.n; });
-      out.forEach(function (e) { h += '<div class="line cd' + (out.length === 1 ? " solo" : "") + '"><b>' + (e.n ? "J-" + e.n : "Jour J") + "</b><span>" + esc(e.t) + "<small>" + e.d + "</small></span></div>"; });
-      b.innerHTML = h || none("Aucune date à venir"); b._day = today.getTime();
+      out.forEach(function (e) { h += '<div class="line cd' + (out.length === 1 ? " solo" : "") + '"><b>' + trHtml(e.n ? "countdown.days_left" : "countdown.today", { days: e.n }) + "</b><span>" + esc(e.t) + "<small>" + esc(e.d) + "</small></span></div>"; });
+      b.innerHTML = h || none(trHtml("countdown.none")); b._day = today.getTime();
     },
     launcher: function (c, b) {
       b.innerHTML = '<div class="vlist">' + (c.buttons || []).map(function (x) { return '<div class="vx btn" role="button" data-cmd="' + esc(x.id) + '">' + (x.kind === "app" ? '<span class="ico" style="background-image:url(' + esc(x.icon) + ')"></span>' : picto(x)) + "<span>" + esc(x.label) + "</span></div>"; }).join("") + "</div>";
     },
     timer: function (c, b) {
       var t = timers[c.id]; if (!t || t.work !== (c.work || 25) || t.rest !== (c.rest || 5)) { t = timers[c.id] = { work: c.work || 25, rest: c.rest || 5, phase: "work", left: (c.work || 25) * 60, end: 0, ring: 0 }; }
-      b.innerHTML = '<div class="tm"><b id="tt-' + c.id + '"></b><span class="mut" id="tp-' + c.id + '"></span><div class="bar"><span id="tb-' + c.id + '"></span></div><div class="line">' + round("tm-" + c.id + "-reset", "Recommencer", "M20 12a8 8 0 1 1-2.5-5.8M20 3.5V8h-4.5") +
-        '<div class="btn round big" role="button" aria-label="Démarrer ou pause" data-cmd="tm-' + c.id + '-go"><svg viewBox="0 0 24 24"><path id="ti-' + c.id + '" d=""/></svg></div>' + round("tm-" + c.id + "-skip", "Passer", "M6 6l8 6-8 6zM18 6v12") + "</div></div>";
+      b.innerHTML = '<div class="tm"><b id="tt-' + c.id + '"></b><span class="mut" id="tp-' + c.id + '"></span><div class="bar"><span id="tb-' + c.id + '"></span></div><div class="line">' + round("tm-" + c.id + "-reset", tr("timer.restart"), "M20 12a8 8 0 1 1-2.5-5.8M20 3.5V8h-4.5") +
+        '<div class="btn round big" role="button" aria-label="' + trHtml("timer.start_or_pause") + '" data-cmd="tm-' + c.id + '-go"><svg viewBox="0 0 24 24"><path id="ti-' + c.id + '" d=""/></svg></div>' + round("tm-" + c.id + "-skip", tr("timer.skip"), "M6 6l8 6-8 6zM18 6v12") + "</div></div>";
       timerDraw(c.id);
     }
   };
@@ -474,7 +477,7 @@
   }
   function timerDraw(id) {
     var t = timers[id], left = t.end ? Math.max(0, Math.round((t.end - Date.now()) / 1000)) : t.left, all = (t.phase === "work" ? t.work : t.rest) * 60; if (!$("tt-" + id)) { return; }
-    txt("tt-" + id, mmss(left)); txt("tp-" + id, t.phase === "work" ? "Concentration" : "Pause"); wid("tb-" + id, 100 * (all - left) / all);
+    txt("tt-" + id, mmss(left)); txt("tp-" + id, tr(t.phase === "work" ? "timer.work" : "timer.rest")); wid("tb-" + id, 100 * (all - left) / all);
     $("ti-" + id).setAttribute("d", t.end ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5v14l11-7z"); mark($("k-" + id), "ring1", t.ring > Date.now());
   }
   function timerTap(id, what) {
@@ -507,8 +510,8 @@
       if (!snap.hasOwnProperty(k) || !render[k]) { continue; }
       if (k === "quota") { render.quota(snap[k] || {}); continue; }
       if (k === "cube" && snap[k] && snap[k].off) { mark($("claude"), "withcube", false); mark($("claude"), "btn", false); $("claude").removeAttribute("data-cmd"); continue; }
-      if (snap[k] && snap[k].off) { if (FAIL[k]) { empty(FAIL[k], "Non configuré<br>voir Ipad2Screen Studio"); } continue; }
-      if (snap[k] && snap[k].error) { if (FAIL[k]) { empty(FAIL[k], "Service injoignable<br>nouvel essai dans 30 s"); } continue; }
+      if (snap[k] && snap[k].off) { if (FAIL[k]) { empty(FAIL[k], trHtml("service.not_set_up")); } continue; }
+      if (snap[k] && snap[k].error) { if (FAIL[k]) { empty(FAIL[k], trHtml("service.unreachable")); } continue; }
       try { render[k](snap[k]); } catch (e) { if (window.console) { console.error(k + " : " + e); } }
     }
   };
@@ -521,7 +524,7 @@
     var l = document.querySelectorAll(".bat"), i;      // carte Horloge et grande horloge
     for (i = 0; i < l.length; i++) {
       l[i].innerHTML = '<svg viewBox="0 0 26 12"><rect class="shell" x=".5" y=".5" width="22" height="11" rx="3"/><path d="M24 4v4q1.5-.5 1.5-2T24 4z"/><rect class="in" x="2" y="2" width="' + 19 * pct / 100 +
-        '" height="8" rx="1.5"/>' + (plugged ? '<path class="plug" d="M13 1L7.5 7H11l-1 4 5.5-6H12z"/>' : "") + "</svg>" + pct + " %" + (plugged && charge && !away ? " · " + charge : "");
+        '" height="8" rx="1.5"/>' + (plugged ? '<path class="plug" d="M13 1L7.5 7H11l-1 4 5.5-6H12z"/>' : "") + "</svg>" + percent(pct) + (plugged && charge && !away ? " · " + trHtml(charge === "fast" ? "battery.charging_fast" : "battery.charging_slow") : "");
       mark(l[i], "plugged", plugged); mark(l[i], "low", !plugged && pct <= 20);
     }
   };

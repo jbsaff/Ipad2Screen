@@ -10,7 +10,8 @@ import base64, colorsys, hmac, importlib, io, json, os, queue, re, secrets, sign
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import build_embedded, cards, claude_usage, cube, discord_rpc, layout, providers, server, sounds  # server.stats() lit /proc ; providers pour le reste
+import build_embedded, cards, claude_usage, cube, discord_rpc, lang, layout, providers, server, sounds  # server.stats() lit /proc ; providers pour le reste
+from lang import tr
 WIN, system = providers.WIN, providers.system
 if WIN: import games, usbmux, win
 voice = games if WIN else system                          # Discord sans configuration : ouvert, en vocal, volume
@@ -58,6 +59,14 @@ def page_update():
 PAGE = page_update()
 
 
+def new_language():
+    """L'iPad reçoit sa page dans la nouvelle langue ; elle redemande ensuite toutes ses données."""
+    global PAGE
+    PAGE = page_update()
+    for l in list(LINKS):
+        if not l.studio: l.raw(PAGE)
+
+
 def _stamp():
     out = []
     for n in ("config", "buttons", "layout"):
@@ -77,13 +86,14 @@ def settings():
     if not isinstance(cfg, dict) or not isinstance(buttons, list): print("réglages inattendus, les précédents restent"); return False
     if cfg != providers.CFG:
         providers.CFG.clear(); providers.CFG.update(cfg); providers._cache.clear()
+        if lang.use(cfg.get("lang")): new_language()
         if WIN: games.refresh()
         if cfg.get("cube_hub") != _loaded["cube"] and not first: importlib.reload(cube); _sprite.clear()
     _loaded["cube"] = cfg.get("cube_hub")
     for n in [n for n, v in _icons.items() if not v]: del _icons[n]              # app installée depuis : réessayer
     ACTIONS.clear(); cards.ACTIONS.clear(); LAYOUT.update(layout.clean(raw, providers.CFG, WIN))
     MENU[:] = menu(buttons)
-    if not WIN and cfg.get("second_screen", True): MENU.append({"id": "screen", "label": "2e écran", "kind": "cmd", "icon": "screen"})     # GNOME seulement
+    if not WIN and cfg.get("second_screen", True): MENU.append({"id": "screen", "label": tr("button.second_screen"), "kind": "cmd", "icon": "screen"})     # GNOME seulement
     VIEW.update(layout.view(LAYOUT, menu))
     return True
 
@@ -178,7 +188,7 @@ def fast():
     return out
 
 
-LINKS, LATEST, IPAD = [], {}, {"on": False, "why": "recherche de l'iPad"}
+LINKS, LATEST, IPAD = [], {}, {"on": False, "why": tr("cable.looking_for_ipad")}
 WAKE, ACTIVE = threading.Event(), threading.Event()       # rafraîchir maintenant ; quelqu'un regarde
 
 
@@ -339,7 +349,7 @@ def cable():
     """Liaison avec l'iPad, reprise toute seule."""
     said = None
     while True:
-        why = "app fermée sur l'iPad, ou iPad débranché"
+        why = tr("cable.app_closed_or_unplugged")
         try:
             s = usbmux.connect(PORT) if WIN else socket.create_connection(("127.0.0.1", PORT), timeout=10)
             s.settimeout(None)          # sinon recv() expire à 10 s et le lecteur meurt

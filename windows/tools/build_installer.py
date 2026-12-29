@@ -16,8 +16,9 @@ PYTHON_SHA256 = "f05e28d161c6b15af64a7cb7f08b4a22b3a6b03eee71baee24ea557b3bdd579
 # Liste fermée : les réglages perso (config.json, buttons.json) ne peuvent pas partir dans l'installateur.
 FILES = ["LICENSE", "README.md", "app/ent.plist", "app/prebuilt/Ipad2Screen"] + ["dashboard/" + f for f in (
     "app.js", "index.html", "style.css", "build_embedded.py", "cube.py", "providers.py", "push_cable.py", "server.py",
-    "usbmux.py", "win.py", "layout.py", "cards.py", "studio.py", "games.py", "discord_rpc.py", "sounds.py", "art.py", "claude_usage.py", "config.windows.example.json", "buttons.windows.example.json")] + [
-    "app/Ipad2Screen/Resources/" + f for f in ("Info.plist", "config.plist", "Icon-60@2x.png", "Icon-76.png", "Icon-76@2x.png")]
+    "usbmux.py", "win.py", "layout.py", "cards.py", "studio.py", "games.py", "discord_rpc.py", "sounds.py", "art.py", "claude_usage.py", "lang.py", "config.windows.example.json", "buttons.windows.example.json")] + [
+    "app/Ipad2Screen/Resources/" + f for f in ("Info.plist", "config.plist", "Icon-60@2x.png", "Icon-76.png", "Icon-76@2x.png")] + [
+    "lang/" + f.name for f in sorted((ROOT / "lang").glob("*.json"))]
 
 
 def python():

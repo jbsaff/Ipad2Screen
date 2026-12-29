@@ -2,6 +2,9 @@
 Aucun mot de passe ni jeton n'est lu. Réglée dans ~/.claude/settings.json par `ipad_screen.py --claude`.
 Lancé par Claude Code : lit son JSON, garde les pourcentages, affiche une ligne courte."""
 import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lang
+from lang import tr
 
 FILE = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~/.config"), "ipad-screen" if os.name == "nt" else "ipad2screen", "claude.json")
 SETTINGS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")
@@ -49,9 +52,9 @@ def install(python, on=True):
         with open(SETTINGS, encoding="utf-8") as f: s = json.load(f)
     except FileNotFoundError: s = {}
     old = s.get("statusLine"); mine = bool(old) and "claude_usage.py" in str(old.get("command", ""))
-    if old and not mine: return "Claude Code a déjà une status line : rien changé."
+    if old and not mine: return tr("claude.status_line_taken")
     if not on:
-        if not mine: return "rien à retirer"
+        if not mine: return tr("claude.nothing_to_remove")
         del s["statusLine"]
     else: s["statusLine"] = {"type": "command", "command": '"%s" "%s"' % (python.replace("\\", "/"), os.path.abspath(__file__).replace("\\", "/"))}
     if os.path.exists(SETTINGS):
@@ -59,10 +62,11 @@ def install(python, on=True):
     os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
     with open(SETTINGS + ".tmp", "w", encoding="utf-8") as f: json.dump(s, f, indent=2, ensure_ascii=False)
     os.replace(SETTINGS + ".tmp", SETTINGS)
-    return "fait"
+    return tr("claude.done")
 
 
 if __name__ == "__main__":
     try: keep(json.loads(sys.stdin.buffer.read() or b"{}"))
     except Exception: pass                        # ne jamais gêner Claude Code
-    print("  ·  ".join("%s %d %%" % (n, v["used"]) for n, v in usage().items() if n != "wait"))
+    lang.use_from(os.path.dirname(FILE)); names = {"session": tr("claude.session"), "semaine": tr("claude.week")}
+    print("  ·  ".join(names[n].lower() + " " + tr("unit.percent", value=v["used"]) for n, v in usage().items() if n in names))

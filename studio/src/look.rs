@@ -1,6 +1,6 @@
 //! Style du Studio (nuit, violet et cyan) et petits composants réutilisés partout.
 
-use crate::model;
+use crate::{lang::tr, model};
 use base64::Engine as _;
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Margin, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, TextureHandle, Ui, Vec2, pos2, vec2};
 use serde_json::Value;
@@ -209,7 +209,7 @@ pub fn color(ui: &mut Ui, v: &mut Value, key: &str, other: &str, name: &str) {
         let mut c = model::hex(model::s(v, key)).or(model::hex(other)).unwrap_or([166, 92, 255]);
         if ui.color_edit_button_srgb(&mut c).changed() { v[key] = model::to_hex(c).into() }
         ui.label(name);
-        if v[key].is_string() && ui.add(egui::Button::new(RichText::new("Origine").size(12.0).color(MUTED)).fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text("Couleur d'origine").clicked() { model::remove(v, key) }
+        if v[key].is_string() && ui.add(egui::Button::new(RichText::new(tr("studio.default")).size(12.0).color(MUTED)).fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text(tr("studio.default_color")).clicked() { model::remove(v, key) }
     });
 }
 
